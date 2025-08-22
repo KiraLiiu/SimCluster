@@ -1,0 +1,32 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clustering"
+version = "0.1.0"
+description = "Amaral Lab clustering algorithms (edpc and more)."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Feihong Xu" }]
+dependencies = [
+  "numpy>=1.23",
+  "pandas>=1.5",
+  "scipy>=1.10",
+  "scikit-learn>=1.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/amarallab/clustering.git"
+
+# CLI entry points 
+[project.scripts]
+edpc = "clustering.edpc:main"
+make-synth = "clustering.examples.data:cli"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clustering"]
