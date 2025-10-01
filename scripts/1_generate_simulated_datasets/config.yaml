@@ -1,0 +1,212 @@
+# experiment_config.yaml
+# Complete configuration template for batch simulated dataset generation
+
+# ============================================================================
+# OUTPUT CONFIGURATION
+# ============================================================================
+output_dir: "experiments/simulated_datasets"
+
+# ============================================================================
+# RANDOM SEEDS
+# ============================================================================
+# Multiple seeds enable statistical significance testing
+seeds:
+  mode: "list"  # Options: "list", "range", "random"
+  
+  # For mode="list": explicitly specify seeds
+  values: [42, 123, 456, 789, 1024]
+  
+  # For mode="range": generate seeds from start to end (inclusive)
+  # range: [1, 20]
+  
+  # For mode="random": randomly sample n seeds
+  # n_random: 20
+
+# ============================================================================
+# BASE CONFIGURATION
+# ============================================================================
+# These parameters apply to all datasets unless overridden in parameter_grid
+base_config:
+  n_samples: 1000
+  scale_method: "zscore"  # Options: none, zscore, minmax
+  min_cluster_size: 50
+  
+  # Default dimension structure
+  pca_decay_rate: 0.7
+  random_rotation: false
+  
+  # Default cluster properties
+  base_variance: 1.0
+  min_mahalanobis_dist: 3.0
+  
+  # Default noise settings
+  noise_t_df: 3
+  noise_mixture_weight: 0.5
+  add_corridor: false
+  corridor_clusters: [0, 1]
+  
+  # Default missingness settings
+  mar_feature_idx: 0
+  mnar_threshold: 0.0
+  block_features: []
+
+# ============================================================================
+# PARAMETER GRID
+# ============================================================================
+# Each combination of these parameters creates a separate dataset
+parameter_grid:
+  
+  # ---------------------------------------------------------------------------
+  # DIMENSIONALITY
+  # ---------------------------------------------------------------------------
+  d: [2, 4, 8, 16]
+  
+  # Dimension variance mode
+  # Option 1: Simple list (uses base_config defaults)
+  # dim_mode: ["pca_like", "equal"]
+  
+  # Option 2: Complex specification with parameters
+  dim_mode:
+    - name: "pca_like"
+      pca_decay_rate: 0.7
+      random_rotation: false
+    - name: "pca_like"
+      pca_decay_rate: 0.5
+      random_rotation: true
+    - name: "equal"
+      random_rotation: false
+  
+  # ---------------------------------------------------------------------------
+  # NUMBER OF CLUSTERS
+  # ---------------------------------------------------------------------------
+  K: [2, 4, 6, 8, 12]
+  
+  # ---------------------------------------------------------------------------
+  # CLUSTER SIZE DISTRIBUTION
+  # ---------------------------------------------------------------------------
+  # Option 1: Balanced clusters
+  size_mode: ["balanced"]
+  
+  # Option 2: Include imbalanced scenarios
+  # size_mode: ["balanced", "imbalanced_factor", "imbalanced_dirichlet"]
+  # imbalance_factor: [3.0, 6.0, 10.0]  # For imbalanced_factor mode
+  # dirichlet_alpha: [0.1, 0.5, 1.0]     # For imbalanced_dirichlet mode
+  
+  # ---------------------------------------------------------------------------
+  # CLUSTER SHAPE
+  # ---------------------------------------------------------------------------
+  shape_mode: ["spherical", "elliptical"]
+  shape_control: ["global"]  # Options: global, per_cluster
+  elongation_ratio: [1.0, 3.0, 10.0]  # kappa = sigma_max/sigma_min
+  
+  # ---------------------------------------------------------------------------
+  # CLUSTER PLACEMENT
+  # ---------------------------------------------------------------------------
+  placement: ["random_minsep"]
+  # Other options: corners, cross, circle, line
+  
+  # ---------------------------------------------------------------------------
+  # CLUSTER OVERLAP
+  # ---------------------------------------------------------------------------
+  overlap_level: ["low", "medium", "high"]
+  
+  # ---------------------------------------------------------------------------
+  # BACKGROUND NOISE
+  # ---------------------------------------------------------------------------
+  noise_ratio: [0.0, 0.1, 0.2, 0.3]
+  noise_type: ["uniform_box"]
+  # Other options: t_df, mixture
+  
+  # ---------------------------------------------------------------------------
+  # MISSING DATA MECHANISMS
+  # ---------------------------------------------------------------------------
+  missing_mechanism: ["none"]
+  # Other options: MCAR, MAR, MNAR, block
+  missing_rate: [0.1]
+
+
+# ============================================================================
+# EXAMPLE CONFIGURATIONS FOR SPECIFIC STUDIES
+# ============================================================================
+
+# UNCOMMENT AND MODIFY SECTIONS BELOW FOR SPECIFIC EXPERIMENTS
+
+# ---------------------------------------------------------------------------
+# Configuration 1: Dimensionality Study (curse of dimensionality)
+# ---------------------------------------------------------------------------
+# parameter_grid:
+#   d: [2, 4, 8, 16, 32, 64]
+#   K: [5]
+#   dim_mode: ["pca_like"]
+#   size_mode: ["balanced"]
+#   shape_mode: ["spherical"]
+#   overlap_level: ["medium"]
+#   noise_ratio: [0.1]
+#   placement: ["random_minsep"]
+
+# ---------------------------------------------------------------------------
+# Configuration 2: Imbalance Study
+# ---------------------------------------------------------------------------
+# parameter_grid:
+#   d: [4]
+#   K: [5]
+#   size_mode: ["balanced", "imbalanced_factor"]
+#   imbalance_factor: [1.0, 3.0, 6.0, 10.0, 20.0]
+#   shape_mode: ["spherical"]
+#   overlap_level: ["medium"]
+#   noise_ratio: [0.1]
+
+# ---------------------------------------------------------------------------
+# Configuration 3: Noise Robustness Study
+# ---------------------------------------------------------------------------
+# parameter_grid:
+#   d: [4]
+#   K: [4]
+#   size_mode: ["balanced"]
+#   shape_mode: ["spherical"]
+#   overlap_level: ["medium"]
+#   noise_ratio: [0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
+#   noise_type: ["uniform_box", "t_df", "mixture"]
+
+# ---------------------------------------------------------------------------
+# Configuration 4: Missing Data Study
+# ---------------------------------------------------------------------------
+# parameter_grid:
+#   d: [6]
+#   K: [4]
+#   size_mode: ["balanced"]
+#   shape_mode: ["spherical"]
+#   overlap_level: ["medium"]
+#   noise_ratio: [0.1]
+#   missing_mechanism: ["none", "MCAR", "MAR", "MNAR"]
+#   missing_rate: [0.05, 0.1, 0.2, 0.3]
+
+# ---------------------------------------------------------------------------
+# Configuration 5: Shape and Overlap Interaction
+# ---------------------------------------------------------------------------
+# parameter_grid:
+#   d: [4]
+#   K: [4]
+#   size_mode: ["balanced"]
+#   shape_mode: ["spherical", "elliptical"]
+#   elongation_ratio: [1.0, 3.0, 10.0]
+#   overlap_level: ["low", "medium", "high"]
+#   noise_ratio: [0.1]
+
+# ---------------------------------------------------------------------------
+# Configuration 6: Comprehensive Benchmark (WARNING: LARGE)
+# ---------------------------------------------------------------------------
+# This generates: 3 × 4 × 3 × 2 × 3 × 5 = 1080 datasets
+# With 5 seeds: 5400 total datasets
+# Estimated time: 30-60 minutes
+# 
+# parameter_grid:
+#   d: [2, 4, 8]
+#   K: [3, 5, 8, 12]
+#   dim_mode: ["pca_like", "equal", "pca_rotated"]
+#   size_mode: ["balanced", "imbalanced_factor"]
+#   imbalance_factor: [3.0]
+#   shape_mode: ["spherical", "elliptical"]
+#   elongation_ratio: [3.0]
+#   overlap_level: ["low", "medium", "high"]
+#   noise_ratio: [0.0, 0.1, 0.2]

@@ -1,0 +1,100 @@
+{
+  "n_samples": 500,
+  "d": 2,
+  "K": 3,
+  "random_state": 456,
+  "scale_method": "zscore",
+  "dim_mode": "pca_like",
+  "pca_decay_rate": 0.7,
+  "random_rotation": false,
+  "size_mode": "balanced",
+  "imbalance_factor": 3.0,
+  "dirichlet_alpha": 1.0,
+  "min_cluster_size": 50,
+  "shape_mode": "spherical",
+  "shape_control": "global",
+  "base_variance": 1.0,
+  "elongation_ratio": 1.0,
+  "placement": "random_minsep",
+  "overlap_level": "medium",
+  "min_mahalanobis_dist": 3.0,
+  "noise_ratio": 0.1,
+  "noise_type": "uniform_box",
+  "noise_t_df": 3,
+  "noise_mixture_weight": 0.5,
+  "add_corridor": false,
+  "corridor_clusters": [
+    0,
+    1
+  ],
+  "missing_mechanism": "none",
+  "missing_rate": 0.1,
+  "mar_feature_idx": 0,
+  "mnar_threshold": 0.0,
+  "block_features": [],
+  "scale_params": {
+    "method": "zscore",
+    "mean": [
+      -1.1891893030710505,
+      0.6926825064071556
+    ],
+    "std": [
+      9.339439304851531,
+      5.340107773999512
+    ]
+  },
+  "cluster_configs": [
+    {
+      "size": 150,
+      "mean": [
+        0.0,
+        0.0
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "size": 150,
+      "mean": [
+        8.103056887655637,
+        9.77753119676403
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    },
+    {
+      "size": 150,
+      "mean": [
+        -12.09582807293281,
+        -6.781387419984374
+      ],
+      "covariance": [
+        [
+          1.0,
+          0.0
+        ],
+        [
+          0.0,
+          1.0
+        ]
+      ]
+    }
+  ],
+  "n_samples_actual": 500
+}

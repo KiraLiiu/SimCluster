@@ -1,0 +1,5 @@
+d,n_samples,n_clusters,path
+2,500,4,experiments/simulated_data_example/dimensionality/data_d2.csv
+4,600,4,experiments/simulated_data_example/dimensionality/data_d4.csv
+8,1200,4,experiments/simulated_data_example/dimensionality/data_d8.csv
+16,2400,4,experiments/simulated_data_example/dimensionality/data_d16.csv

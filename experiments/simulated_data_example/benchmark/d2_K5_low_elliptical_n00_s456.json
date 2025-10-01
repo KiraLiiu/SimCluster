@@ -1,0 +1,134 @@
+{
+  "n_samples": 500,
+  "d": 2,
+  "K": 5,
+  "random_state": 456,
+  "scale_method": "zscore",
+  "dim_mode": "pca_like",
+  "pca_decay_rate": 0.7,
+  "random_rotation": false,
+  "size_mode": "balanced",
+  "imbalance_factor": 3.0,
+  "dirichlet_alpha": 1.0,
+  "min_cluster_size": 50,
+  "shape_mode": "elliptical",
+  "shape_control": "global",
+  "base_variance": 1.0,
+  "elongation_ratio": 3.0,
+  "placement": "random_minsep",
+  "overlap_level": "low",
+  "min_mahalanobis_dist": 3.0,
+  "noise_ratio": 0.0,
+  "noise_type": "uniform_box",
+  "noise_t_df": 3,
+  "noise_mixture_weight": 0.5,
+  "add_corridor": false,
+  "corridor_clusters": [
+    0,
+    1
+  ],
+  "missing_mechanism": "none",
+  "missing_rate": 0.1,
+  "mar_feature_idx": 0,
+  "mnar_threshold": 0.0,
+  "block_features": [],
+  "scale_params": {
+    "method": "zscore",
+    "mean": [
+      -4.510480482054993,
+      3.9012854423668704
+    ],
+    "std": [
+      12.012846825736633,
+      8.341560491360811
+    ]
+  },
+  "cluster_configs": [
+    {
+      "size": 100,
+      "mean": [
+        0.0,
+        0.0
+      ],
+      "covariance": [
+        [
+          2.614291585006307,
+          0.7890791142784345
+        ],
+        [
+          0.7890791142784345,
+          1.3857084149936927
+        ]
+      ]
+    },
+    {
+      "size": 100,
+      "mean": [
+        12.154585331483455,
+        14.666296795146046
+      ],
+      "covariance": [
+        [
+          1.0236216259386774,
+          0.21606774554608568
+        ],
+        [
+          0.21606774554608568,
+          2.9763783740613228
+        ]
+      ]
+    },
+    {
+      "size": 100,
+      "mean": [
+        -18.143742109399213,
+        -10.172081129976561
+      ],
+      "covariance": [
+        [
+          2.812197247798137,
+          -0.5833829194183967
+        ],
+        [
+          -0.5833829194183968,
+          1.187802752201863
+        ]
+      ]
+    },
+    {
+      "size": 100,
+      "mean": [
+        -10.006614591227418,
+        2.1406599828026245
+      ],
+      "covariance": [
+        [
+          1.0134220856702976,
+          -0.16329120906176778
+        ],
+        [
+          -0.16329120906176775,
+          2.9865779143297027
+        ]
+      ]
+    },
+    {
+      "size": 100,
+      "mean": [
+        -2.9261670020349415,
+        17.502321538927
+      ],
+      "covariance": [
+        [
+          1.597629732109456,
+          0.9154770163787248
+        ],
+        [
+          0.9154770163787248,
+          2.4023702678905448
+        ]
+      ]
+    }
+  ],
+  "n_samples_actual": 500
+}
