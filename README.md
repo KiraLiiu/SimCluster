@@ -1,7 +1,14 @@
 # Clustering
 
-Amaral Lab clustering algorithms, including **EDPC** (Enhanced Density Peak Clustering) and supporting utilities.  
-The package also provides synthetic data generation and plotting utilities for benchmarking clustering methods.
+Amaral Lab clustering algorithms, including **EDPC** (Enhanced Density Peak Clustering) and comprehensive benchmarking utilities.
+
+## Features
+
+- **EDPC Algorithm**: Enhanced Density Peak Clustering implementation
+- **Advanced Synthetic Data Generator**: Comprehensive simulated dataset generation for clustering benchmarks
+- **Interactive Web App**: Shiny application for data generation and visualization
+- **Benchmark Suite**: 486+ systematically generated datasets for algorithm evaluation
+- **Multiple Study Types**: Dimensionality, noise robustness, cluster overlap, imbalance, missing data, and shape studies
 
 ---
 
@@ -30,55 +37,115 @@ pip install -e .[dev]
 
 ---
 
-## Quick start
+## Quick Start
 
-### Generate synthetic data
+### 1. Interactive Web Application
 
-The `make-synth` CLI creates toy datasets with configurable numbers of features, clusters, and noise.  
-It can save both the data table and a 2D plot with ellipses around the generating centers.
+Launch the Shiny app for interactive data generation and visualization:
 
-**Example:**
 ```bash
-make-synth   --kind blobs   --n-features 4   --n-clusters 4   --cluster-std 0.5   --n-samples 1000   --seed 42   --noise-frac 0.1   --out examples/data.csv   --plot examples/data_plot.png   --dims 2 3
+cd shiny
+./start.sh
 ```
 
-This will:
+This starts a web interface where you can:
+- Generate synthetic datasets with custom parameters
+- Visualize clustering challenges interactively
+- Export datasets for algorithm testing
 
-- Save the dataset to `examples/data.csv`
-- Save a 2D scatterplot (using feature dimensions 2 and 3) to `examples/data_plot.png`, where:
-  - Cluster points are color-coded
-  - Noise points (label `-1`) are gray
-  - Ellipses mark the true generating cluster centers
+### 2. Comprehensive Benchmark Generation
 
-### Run EDPC
+Generate systematic benchmark datasets:
 
-The `edpc` entry point provides Enhanced Density Peak Clustering.
-
-For help and available options:
 ```bash
-edpc --help
+cd scripts/1_generate_simulated_datasets
+python usage_guide.py
+```
+
+This creates:
+- **486 benchmark datasets** in `experiments/simulated_data_example/benchmark/`
+- **7 study categories**: dimensionality, imbalance, overlap, noise, missing data, shape, quick test
+- **Automatic visualizations** in `experiments/simulated_data_example/plots/`
+
+### 3. Basic Synthetic Data
+
+For simple datasets:
+
+```bash
+make-synth --kind blobs --n-features 4 --n-clusters 4 --n-samples 1000 --out data.csv --plot data.png
+```
+
+### 4. EDPC Clustering
+
+```bash
+edpc --help  # See available options
+```
+
+---
+
+## Generated Datasets
+
+### Study Types Available
+
+1. **Quick Test**: Single dataset for algorithm testing
+2. **Dimensionality Study**: Tests scalability across 2D, 4D, 8D, 16D
+3. **Imbalance Study**: Balanced vs. imbalanced cluster sizes
+4. **Overlap Study**: Low, medium, high cluster overlap levels
+5. **Noise Robustness**: 0%, 10%, 20%, 30% background noise
+6. **Missing Data**: MCAR, MAR, MNAR missing mechanisms
+7. **Shape Study**: Spherical vs. elliptical clusters
+
+### Usage Example
+
+```python
+import pandas as pd
+from sklearn.metrics import adjusted_rand_score
+
+# Load any generated dataset
+df = pd.read_csv('experiments/simulated_data_example/dimensionality/data_d4.csv')
+X = df[[c for c in df.columns if c.startswith('x')]]
+y_true = df['y_true']
+
+# Run your clustering algorithm
+y_pred = your_algorithm.fit_predict(X)
+ari_score = adjusted_rand_score(y_true, y_pred)
+```
+
+---
+
+## Project Structure
+
+```text
+src/
+├── clustering/          # EDPC algorithm and basic utilities
+└── simulated_data/      # Enhanced data generation
+
+scripts/
+└── 1_generate_simulated_datasets/  # Benchmark generation
+
+shiny/                   # Interactive web application
+├── api/                # Backend API
+├── frontend/           # React frontend
+└── start.sh           # Launch script
+
+experiments/
+└── simulated_data_example/  # Generated datasets and plots
 ```
 
 ---
 
 ## Development
 
-Project structure:
-```text
-src/clustering/
-  edpc/        # EDPC algorithm and utilities
-  agglom/      # Agglomerative clustering methods
-  examples/    # Synthetic data generation and plotting
-tests/         # Pytest unit tests
-```
-
-### Run tests
-
+Run tests:
 ```bash
 pytest -q
 ```
 
-The test suite includes unit tests for synthetic data generation and plotting.
+Generate full documentation:
+```bash
+cd scripts/1_generate_simulated_datasets
+cat quickstart_guide.md
+```
 
 ---
 
