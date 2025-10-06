@@ -1,608 +1,677 @@
-# Quick Start Guide
+# Simulated Clustering Data Generator
 
-**5-minute guide to generating simulated clustering data**
+**Version**: 2.0 (Updated October 2025)  
+**Status**: Production Ready
+
+A comprehensive toolkit for generating **simulated clustering datasets** with precise control over all data characteristics. Perfect for algorithm benchmarking, robustness testing, and reproducible research.
 
 ---
 
-## 🎯 Three Ways to Use
+## 📌 Quick Links
 
-### 1️⃣ Command Line (Fastest)
+- [Installation](#-installation)
+- [5-Minute Quickstart](#-5-minute-quickstart)
+- [Key Features](#-key-features)
+- [Complete Parameter Guide](#-parameter-reference)
+- [Usage Examples](#-usage-examples)
+- [Troubleshooting](#-troubleshooting)
 
-Generate a single dataset in one command:
+---
+
+## 🚀 Installation
 
 ```bash
-python -m clustering.examples.enhanced_data \
-  --n-samples 1000 \
-  --d 4 \
-  --K 4 \
+# Clone and install
+cd clustering
+pip install -e .
+
+# Additional dependencies for examples
+pip install pyyaml tqdm matplotlib seaborn
+```
+
+**Requirements**: Python 3.8+, NumPy, Pandas, SciPy, scikit-learn
+
+---
+
+## ⚡ 5-Minute Quickstart
+
+### Option 1: Command Line (Fastest)
+
+```bash
+# Generate dataset with 1000 samples, 4 dimensions, 4 clusters
+python -m src.simulated_data.simulated_data_generator \
+  --n-samples 1000 --d 4 --K 4 \
   --overlap-level medium \
-  --noise-ratio 0.1 \
+  --noise-ratio 0.1 --noise-mode add \
   --output my_data.csv
 ```
 
-**What you get:**
-- `my_data.csv` - Dataset with features (x0, x1, ...) and labels (y_true)
+**Output Files**:
+- `my_data.csv` - Main dataset (features x0, x1, ..., label y_true)
 - `my_data_scaled.csv` - Z-score normalized version
 - `my_data.json` - Complete metadata
 
-**Use this for**: Quick testing, one-off experiments
-
----
-
-### 2️⃣ Python Script (Most Flexible)
+### Option 2: Python Script (Most Flexible)
 
 ```python
-from clustering.src.simulated_data.simulated_data_generator import EnhancedSimSpec, EnhancedSimGenerator
+from src.simulated_data.simulated_data_generator import EnhancedSimSpec, EnhancedSimGenerator
 
-# Create specification
+# Define dataset specification
 spec = EnhancedSimSpec(
-    n_samples=1000,
-    d=4,
-    K=4,
-    random_state=42,
+    n_samples=1000,      # Number of cluster samples
+    d=4,                 # Dimensions
+    K=4,                 # Number of clusters
+    random_state=42,     # For reproducibility
     overlap_level='medium',
-    noise_ratio=0.1
+    noise_ratio=0.1,     # 10% noise
+    noise_mode='add'     # Add noise on top (not replace)
 )
 
 # Generate
 generator = EnhancedSimGenerator(spec)
 df, metadata = generator.generate()
 
-# Use it
-X = df[[c for c in df.columns if c.startswith('x')]].values
+# Use the data
+X = df[[f'x{i}' for i in range(4)]].values
 y_true = df['y_true'].values
 
-# Your clustering algorithm here
-from sklearn.cluster import KMeans
-kmeans = KMeans(n_clusters=4)
-y_pred = kmeans.fit_predict(X)
-
-# Evaluate
-from sklearn.metrics import adjusted_rand_score
-print(f"ARI: {adjusted_rand_score(y_true, y_pred):.3f}")
+print(f"Total samples: {len(df)}")
+print(f"Cluster samples: {(y_true >= 0).sum()}")
+print(f"Noise samples: {(y_true == -1).sum()}")
 ```
 
-**Use this for**: Experiments with loops, custom analysis, integration with your code
+### Option 3: Batch Generation with YAML
+
+```bash
+# Step 1: Generate template
+python scripts/1_generate_simulated_datasets/batch_generation_system.py \
+  --config my_experiment.yaml --generate-example
+
+# Step 2: Edit my_experiment.yaml (customize parameters)
+
+# Step 3: Run batch generation
+python scripts/1_generate_simulated_datasets/batch_generation_system.py \
+  --config my_experiment.yaml
+```
 
 ---
 
-### 3️⃣ YAML Config (Best for Research)
+## ✨ Key Features
 
-**Step 1**: Create config file
+### 1. **Flexible Noise Handling** 🆕
 
-```bash
-python batch_generation_system.py --config my_experiment.yaml --generate-example
+Control how noise is added to your dataset:
+
+| Mode | `n_samples` Meaning | Behavior | Total Samples | Use Case |
+|------|---------------------|----------|---------------|----------|
+| **`replace`** | Total dataset size | Noise replaces cluster samples | Fixed = `n_samples` | Fixed dataset size |
+| **`add`** | Cluster samples only | Noise added on top | Variable > `n_samples` | Fixed cluster structure |
+
+**Example**:
+```python
+# Replace mode: 900 cluster + 100 noise = 1000 total
+spec1 = EnhancedSimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='replace')
+
+# Add mode: 1000 cluster + 111 noise ≈ 1111 total (10% noise)
+spec2 = EnhancedSimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='add')
 ```
 
-**Step 2**: Edit `my_experiment.yaml`
+### 2. **Realistic Dimension Structures**
+
+- **`pca_like`**: Variance decays geometrically (σ² ∝ decay^d) - mimics real data
+- **`equal`**: All dimensions have equal variance (isotropic)
+- **Random rotation**: Simulates arbitrary coordinate systems
+
+### 3. **Cluster Size Control**
+
+| Mode | Description | Parameters |
+|------|-------------|------------|
+| `balanced` | Equal-sized clusters | - |
+| `imbalanced_factor` | Geometric progression | `imbalance_factor` (e.g., 10.0 = 10× ratio) |
+| `imbalanced_dirichlet` | Dirichlet distribution | `dirichlet_alpha` (lower = more imbalance) |
+
+### 4. **Cluster Shape Flexibility**
+
+- **Spherical**: Isotropic Gaussians (σ²I)
+- **Elliptical**: Anisotropic with elongation κ = σ_max/σ_min
+- **Per-cluster variation**: Each cluster gets random shape
+
+### 5. **Strategic Cluster Placement**
+
+| Mode | Description | Best For |
+|------|-------------|----------|
+| `random_minsep` | Random with minimum separation | Realistic scenarios |
+| `circle` | Arranged in a circle | Symmetry testing |
+| `line` | Along a line | Density-based methods |
+| `corners` | Hypercube corners | High-dimensional testing |
+| `cross` | Along coordinate axes | Axis-aligned methods |
+
+### 6. **Background Noise Types**
+
+- **`uniform_box`**: Uniform in bounding box (tests outlier detection)
+- **`t_df`**: Heavy-tailed t-distribution (tests robustness)
+- **`mixture`**: Combination of uniform + t (realistic noise)
+
+### 7. **Missing Data Mechanisms**
+
+| Mechanism | Description | Parameters |
+|-----------|-------------|------------|
+| `MCAR` | Missing Completely At Random | `missing_rate` |
+| `MAR` | Missing At Random (depends on observed) | `mar_feature_idx` |
+| `MNAR` | Missing Not At Random (depends on missing value) | `mnar_threshold` |
+| `block` | Entire features missing for subsets | `block_features` |
+
+### 8. **Complete Metadata Tracking**
+
+Every dataset includes:
+- All generation parameters
+- Cluster centers and covariances (raw + scaled)
+- Scaling parameters (mean, std, min, max)
+- Actual sample counts
+- JSON format for easy parsing
+
+---
+
+## 📖 Parameter Reference
+
+### Core Parameters
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `n_samples` | int | 1000 | Cluster samples (or total if `noise_mode='replace'`) |
+| `d` | int | 4 | Number of dimensions |
+| `K` | int | 4 | Number of clusters |
+| `random_state` | int | 42 | Random seed |
+
+### Noise Parameters 🆕
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `noise_ratio` | float [0,1) | 0.1 | Fraction of noise |
+| **`noise_mode`** | **replace / add** | **replace** | **How noise is added** |
+| `noise_type` | uniform_box / t_df / mixture | uniform_box | Noise distribution |
+| `noise_t_df` | int | 3 | Degrees of freedom for t |
+
+### Dimension Structure
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `dim_mode` | pca_like / equal | pca_like | Variance structure |
+| `pca_decay_rate` | float | 0.7 | Decay rate (for pca_like) |
+| `random_rotation` | bool | False | Apply random rotation |
+
+### Cluster Size
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `size_mode` | balanced / imbalanced_factor / imbalanced_dirichlet | balanced | Size distribution |
+| `imbalance_factor` | float | 3.0 | Max/min ratio |
+| `dirichlet_alpha` | float | 1.0 | Concentration |
+| `min_cluster_size` | int | 50 | Minimum size |
+
+### Cluster Shape
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `shape_mode` | spherical / elliptical | spherical | Covariance type |
+| `shape_control` | global / per_cluster | global | Variation control |
+| `elongation_ratio` | float | 3.0 | κ = σ_max/σ_min |
+| `base_variance` | float | 1.0 | Base scale |
+
+### Cluster Placement
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `placement` | random_minsep / corners / cross / circle / line | random_minsep | Layout pattern |
+| `overlap_level` | low / medium / high | medium | Separability |
+| `min_mahalanobis_dist` | float | 3.0 | Min separation |
+
+### Scaling (Output Only)
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `scale_method` | none / zscore / minmax | zscore | Output scaling |
+| `return_scaled` | bool | False | Return scaled in main DataFrame |
+
+### Missing Data
+
+| Parameter | Options | Default | Description |
+|-----------|---------|---------|-------------|
+| `missing_mechanism` | none / MCAR / MAR / MNAR / block | none | Missingness type |
+| `missing_rate` | float [0,1] | 0.1 | Fraction missing |
+| `mar_feature_idx` | int | 0 | Feature for MAR |
+| `mnar_threshold` | float | 0.0 | Threshold for MNAR |
+| `block_features` | list[int] | [] | Block features |
+
+---
+
+## 💡 Usage Examples
+
+### Example 1: Test Your Algorithm (Basic)
+
+```python
+from src.simulated_data.simulated_data_generator import EnhancedSimSpec, EnhancedSimGenerator
+from sklearn.cluster import KMeans
+from sklearn.metrics import adjusted_rand_score
+
+# Generate simple test data
+spec = EnhancedSimSpec(
+    n_samples=500, d=2, K=3,
+    overlap_level='low',
+    noise_ratio=0.05,
+    noise_mode='add'
+)
+
+df, _ = EnhancedSimGenerator(spec).generate()
+
+# Extract features and labels
+X = df[[f'x{i}' for i in range(spec.d)]].values
+y_true = df['y_true'].values
+
+# Filter out noise for fair evaluation
+mask = y_true >= 0
+X_clean = X[mask]
+y_clean = y_true[mask]
+
+# Run your algorithm
+kmeans = KMeans(n_clusters=3, random_state=42)
+y_pred = kmeans.fit_predict(X_clean)
+
+# Evaluate
+ari = adjusted_rand_score(y_clean, y_pred)
+print(f"ARI: {ari:.3f}")
+```
+
+### Example 2: Compare Noise Modes
+
+```python
+import matplotlib.pyplot as plt
+
+fig, axes = plt.subplots(1, 2, figsize=(14, 6))
+
+for idx, mode in enumerate(['replace', 'add']):
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=2, K=3,
+        noise_ratio=0.15,
+        noise_mode=mode
+    )
+    
+    df, _ = EnhancedSimGenerator(spec).generate()
+    
+    # Plot clusters
+    for k in range(3):
+        mask = df['y_true'] == k
+        axes[idx].scatter(df.loc[mask, 'x0'], df.loc[mask, 'x1'], 
+                         s=30, alpha=0.6, label=f'Cluster {k}')
+    
+    # Plot noise
+    noise_mask = df['y_true'] == -1
+    axes[idx].scatter(df.loc[noise_mask, 'x0'], df.loc[noise_mask, 'x1'],
+                     s=10, alpha=0.3, c='gray', marker='x', label='Noise')
+    
+    n_cluster = (df['y_true'] >= 0).sum()
+    n_noise = (df['y_true'] == -1).sum()
+    axes[idx].set_title(f"noise_mode='{mode}'\n"
+                        f"Cluster: {n_cluster}, Noise: {n_noise}, Total: {len(df)}")
+    axes[idx].legend()
+
+plt.tight_layout()
+plt.savefig('noise_mode_comparison.png', dpi=150)
+```
+
+### Example 3: Imbalanced Clusters Study
+
+```python
+# Test algorithm robustness to cluster imbalance
+results = []
+
+for imbalance in [1.0, 3.0, 10.0, 20.0]:
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=4, K=5,
+        size_mode='imbalanced_factor',
+        imbalance_factor=imbalance,
+        noise_ratio=0.1,
+        noise_mode='add'
+    )
+    
+    df, metadata = EnhancedSimGenerator(spec).generate()
+    
+    # Get cluster sizes
+    sizes = df[df['y_true'] >= 0]['y_true'].value_counts().sort_index()
+    actual_imbalance = sizes.max() / sizes.min()
+    
+    results.append({
+        'target_imbalance': imbalance,
+        'actual_imbalance': actual_imbalance,
+        'sizes': sizes.tolist()
+    })
+    
+    print(f"IF={imbalance:.1f}: sizes={sizes.tolist()}, "
+          f"actual IF={actual_imbalance:.2f}")
+```
+
+### Example 4: Dimensionality Study (Curse of Dimensionality)
+
+```python
+from sklearn.cluster import KMeans, DBSCAN
+from sklearn.metrics import adjusted_rand_score
+
+results = []
+
+for d in [2, 4, 8, 16, 32]:
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=d, K=5,
+        dim_mode='pca_like',
+        overlap_level='medium',
+        noise_ratio=0.1,
+        noise_mode='add'
+    )
+    
+    df, _ = EnhancedSimGenerator(spec).generate()
+    X = df[[f'x{i}' for i in range(d)]].values
+    y_true = df['y_true'].values
+    
+    # Filter noise
+    mask = y_true >= 0
+    X_clean, y_clean = X[mask], y_true[mask]
+    
+    # Test algorithms
+    kmeans_pred = KMeans(n_clusters=5).fit_predict(X_clean)
+    
+    ari = adjusted_rand_score(y_clean, kmeans_pred)
+    results.append({'d': d, 'ARI': ari})
+    
+    print(f"d={d:2d}: ARI={ari:.3f}")
+```
+
+### Example 5: Robustness to Noise
+
+```python
+# Test algorithm performance at different noise levels
+noise_levels = [0.0, 0.05, 0.1, 0.2, 0.3]
+results = []
+
+for noise_ratio in noise_levels:
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=4, K=4,
+        noise_ratio=noise_ratio,
+        noise_mode='add',  # Keep cluster structure constant
+        noise_type='t_df'  # Heavy-tailed noise
+    )
+    
+    df, _ = EnhancedSimGenerator(spec).generate()
+    
+    # Your algorithm here
+    # results.append(...)
+```
+
+### Example 6: Missing Data Handling
+
+```python
+from sklearn.impute import SimpleImputer
+
+# Generate data with different missing mechanisms
+for mechanism in ['MCAR', 'MAR', 'MNAR']:
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=4, K=4,
+        missing_mechanism=mechanism,
+        missing_rate=0.2
+    )
+    
+    df, _ = EnhancedSimGenerator(spec).generate()
+    
+    # Check missing pattern
+    missing_count = df.isna().sum().sum()
+    print(f"{mechanism}: {missing_count} missing values")
+    
+    # Impute and cluster
+    X = df[[f'x{i}' for i in range(4)]].values
+    X_imputed = SimpleImputer().fit_transform(X)
+    
+    # Run clustering on imputed data
+    # ...
+```
+
+### Example 7: Shape Assumptions Test
+
+```python
+# Compare spherical vs elliptical clusters
+for shape in ['spherical', 'elliptical']:
+    spec = EnhancedSimSpec(
+        n_samples=1000, d=4, K=4,
+        shape_mode=shape,
+        shape_control='per_cluster',  # Vary across clusters
+        elongation_ratio=5.0  # For elliptical
+    )
+    
+    df, metadata = EnhancedSimGenerator(spec).generate()
+    
+    # Gaussian Mixture Model should work better on elliptical
+    # K-means should struggle with elongated clusters
+```
+
+### Example 8: Batch Generation for Paper
 
 ```yaml
-output_dir: "my_datasets"
+# benchmark_config.yaml
+output_dir: "paper_experiments"
+
 seeds:
-  values: [42, 123, 456]
-  
+  values: [42, 123, 456, 789, 1024]  # 5 replicates
+
 base_config:
   n_samples: 1000
   scale_method: "zscore"
-  
+  noise_mode: "add"
+
 parameter_grid:
-  d: [2, 4, 8]
+  d: [2, 4, 8, 16]
   K: [3, 5, 8]
   overlap_level: ["low", "medium", "high"]
+  shape_mode: ["spherical", "elliptical"]
   noise_ratio: [0.0, 0.1, 0.2]
 ```
 
-**Step 3**: Generate all datasets
-
 ```bash
-python batch_generation_system.py --config my_experiment.yaml
+# Generate: 4×3×3×2×3×5 = 1080 datasets
+python scripts/1_generate_simulated_datasets/batch_generation_system.py \
+  --config benchmark_config.yaml
 ```
-
-This creates: 3 × 3 × 3 × 3 × 3 seeds = **243 datasets**
-
-**Use this for**: Systematic experiments, thesis/paper benchmarks, reproducible research
 
 ---
 
-## 📊 Complete Research Workflow
+## 📦 Output Format
 
-Run the complete example that demonstrates a full research pipeline:
-
-```bash
-python real_world_workflow.py
-```
-
-This will:
-1. ✅ Generate 7 benchmark scenarios × 5 seeds = 35 datasets
-2. ✅ Run KMeans, GMM, and Agglomerative on all datasets
-3. ✅ Compute ARI, NMI, Silhouette, and Davies-Bouldin scores
-4. ✅ Create comparison plots and statistical tests
-5. ✅ Generate LaTeX table for publication
-
-**Output**: Complete analysis ready for your paper!
-
----
-
-## 🎓 Learning Examples
-
-Explore 8 detailed use cases:
-
-```bash
-python complete_usage_guide.py
-```
-
-This demonstrates:
-- **Example 1**: Quick test dataset
-- **Example 2**: Dimensionality study (curse of dimensionality)
-- **Example 3**: Cluster imbalance study
-- **Example 4**: Overlap and separability
-- **Example 5**: Noise robustness
-- **Example 6**: Missing data handling
-- **Example 7**: Cluster shape assumptions
-- **Example 8**: Full benchmark suite (1000+ datasets)
-
-Each example is **self-contained** and can be run independently.
-
----
-
-## 🔧 Common Customizations
-
-### Change cluster properties
+### DataFrame Structure
 
 ```python
-spec = EnhancedSimSpec(
-    # More clusters
-    K=10,
-    
-    # Elliptical instead of spherical
-    shape_mode='elliptical',
-    elongation_ratio=5.0,
-    
-    # Imbalanced sizes
-    size_mode='imbalanced_factor',
-    imbalance_factor=10.0,
-    
-    # High overlap (harder problem)
-    overlap_level='high'
-)
+df.head()
+#       x0      x1      x2      x3  y_true
+# 0   1.23    0.45   -0.67    1.89       0
+# 1   0.12   -1.34    0.56   -0.78       0
+# 2  -2.34    1.56   -0.89    0.12       1
+# ...
+# 998  5.67   -2.34    1.23   -0.45      -1  # Noise point
 ```
 
-### Add noise and missing data
+### Stored Attributes
 
 ```python
-spec = EnhancedSimSpec(
-    # 20% background noise
-    noise_ratio=0.2,
-    noise_type='t_df',  # Heavy-tailed
-    
-    # 15% missing values (MCAR)
-    missing_mechanism='MCAR',
-    missing_rate=0.15
-)
+# Access stored data
+df.attrs['centers_true']        # Original cluster centers
+df.attrs['covariances_true']    # Original covariances
+df.attrs['X_scaled']            # Scaled features (if not main)
+df.attrs['X_raw']               # Raw features (if not main)
+df.attrs['mask_missing']        # Boolean mask of missing values
+df.attrs['metadata']            # Complete metadata dict
 ```
 
-### High-dimensional data
+### Metadata JSON
 
-```python
-spec = EnhancedSimSpec(
-    d=32,  # 32 dimensions
-    dim_mode='pca_like',  # Realistic variance decay
-    pca_decay_rate=0.6,
-    random_rotation=True
-)
-```
-
----
-
-## 📈 Evaluation Template
-
-Quick template for evaluating your algorithm:
-
-```python
-from clustering.examples.enhanced_data import EnhancedSimSpec, EnhancedSimGenerator
-from sklearn.metrics import adjusted_rand_score, normalized_mutual_info_score
-
-# Generate test data
-spec = EnhancedSimSpec(d=4, K=4, overlap_level='medium')
-df, _ = EnhancedSimGenerator(spec).generate()
-
-X = df[[c for c in df.columns if c.startswith('x')]].values
-y_true = df['y_true'].values
-
-# Remove noise points (label -1) for fair comparison
-mask = y_true >= 0
-X_clean = X[mask]
-y_true_clean = y_true[mask]
-
-# YOUR ALGORITHM HERE
-y_pred = your_clustering_algorithm(X_clean)
-
-# Evaluate
-ari = adjusted_rand_score(y_true_clean, y_pred)
-nmi = normalized_mutual_info_score(y_true_clean, y_pred)
-
-print(f"ARI: {ari:.3f}")
-print(f"NMI: {nmi:.3f}")
-```
-
----
-
-## 🚀 Next Steps
-
-1. **Run examples**: Start with `complete_usage_guide.py`
-2. **Try your algorithm**: Use the evaluation template above
-3. **Read full docs**: See `SIMULATED_DATA_README.md`
-4. **Generate benchmarks**: Use YAML config for systematic experiments
-5. **Analyze results**: Run `real_world_workflow.py` for complete pipeline
-
----
-
-## 💡 Tips
-
-✅ **Always set random_state** for reproducibility  
-✅ **Use multiple seeds** (at least 5) for statistical significance  
-✅ **Start simple** (low overlap, no noise) then increase difficulty  
-✅ **Check dimensions**: Ensure n_samples > 100 × d  
-✅ **Save metadata**: It's automatically saved with each dataset  
-
-❌ **Don't** use only 1 seed (not statistically robust)  
-❌ **Don't** ignore noise points (they test robustness)  
-❌ **Don't** use >50% missing rate (unrealistic)  
-
----
-
-## 🆘 Help
-
-**Problem**: My algorithm performs poorly on all datasets
-
-**Check**:
-- Is `overlap_level='high'`? → Clusters may be truly inseparable
-- Is `noise_ratio > 0.3`? → Too much noise for most algorithms
-- Is `d > 16` without enough samples? → Curse of dimensionality
-- Are you comparing with ground truth correctly? (Remove noise points with `y_true >= 0`)
-
-**Problem**: Generated datasets look unrealistic
-
-**Remember**: This is **simulated** data (ideal statistical models), not real-world data. For more realism:
-```python
-spec = EnhancedSimSpec(
-    dim_mode='pca_like',      # Not all dimensions equally important
-    random_rotation=True,     # Arbitrary coordinate system
-    shape_mode='elliptical',  # Non-spherical clusters
-    size_mode='imbalanced_factor',  # Unequal sizes
-    noise_ratio=0.15,         # Background noise
-)
-```
-
-**Problem**: Too slow for large experiments
-
-**Solution**: Use parallel processing
-```python
-from joblib import Parallel, delayed
-
-specs = [...]  # List of specifications
-results = Parallel(n_jobs=-1)(
-    delayed(lambda s: EnhancedSimGenerator(s).generate())(spec) 
-    for spec in specs
-)
-```
-
-**Problem**: Need different cluster shapes per cluster
-
-**Solution**: Use `shape_control='per_cluster'`
-```python
-spec = EnhancedSimSpec(
-    shape_mode='elliptical',
-    shape_control='per_cluster',  # Each cluster gets random shape
-    elongation_ratio=5.0
-)
-```
-
----
-
-## 📚 Key Concepts
-
-### Simulated Data (This Package)
-
-**Simulated Data** is what this package generates:
-- From **known statistical models** (e.g., multivariate Gaussian)
-- Parameters **explicitly specified** (means, covariances, etc.)
-- For **algorithm testing and validation**
-- Ground truth labels are known by design
-- **Reproducible** with random seeds
-
-**Example**: Generate 1000 points from 4 Gaussian clusters with specified means and covariances.
-
-### What This Is NOT
-
-This package does NOT generate "synthetic data" in the sense of:
-- Learning patterns from real data
-- Using GANs, VAEs, or other generative models
-- Mimicking complex real-world distributions
-- Privacy-preserving data release
-
-**Why the distinction matters**: Simulated data is for controlled experiments where you know the ground truth. It helps you understand algorithm behavior under ideal conditions.
-
-### Important Parameters
-
-**Most impactful** (start here):
-- `d`: Dimensionality (curse of dimensionality)
-- `K`: Number of clusters (model selection)
-- `overlap_level`: How separable (low/medium/high)
-- `noise_ratio`: Outlier robustness (0.0-0.3)
-
-**For realism**:
-- `dim_mode='pca_like'`: Realistic variance structure
-- `shape_mode='elliptical'`: Non-spherical clusters
-- `size_mode='imbalanced_factor'`: Unequal cluster sizes
-
-**For edge cases**:
-- `missing_mechanism`: Incomplete data
-- `add_corridor=True`: Bridge between clusters
-- High `elongation_ratio`: Extreme shapes
-
----
-
-## 📖 File Structure
-
-After running experiments, you'll have:
-
-```
-experiments/
-├── benchmark/                    # Generated datasets
-│   ├── baseline_easy/
-│   │   ├── seed42.csv           # Data file
-│   │   ├── seed42_scaled.csv    # Scaled version
-│   │   └── seed42.json          # Metadata
-│   ├── high_dim/
-│   ├── many_clusters/
-│   └── manifest.csv             # Index of all datasets
-├── results/
-│   └── clustering_results.csv   # Algorithm performance
-├── figures/
-│   ├── performance_comparison.png
-│   ├── algorithm_ranking.png
-│   └── metric_correlation.png
-└── table_for_paper.tex          # LaTeX table
-```
-
----
-
-## 🎓 Understanding Output Files
-
-### data.csv
-```csv
-x0,x1,x2,x3,y_true
-0.123,0.456,0.789,0.012,0      # Point in cluster 0
-0.234,0.567,0.890,0.123,0
-...
--1.234,-0.567,0.123,0.456,2    # Point in cluster 2
-0.999,-0.888,0.777,-0.666,-1   # Noise point (label=-1)
-```
-
-### data.json (metadata)
 ```json
 {
   "n_samples": 1000,
   "d": 4,
   "K": 4,
-  "scale_method": "zscore",
-  "scale_params": {
-    "method": "zscore",
-    "mean": [0.01, 0.02, -0.01, 0.00],
-    "std": [1.05, 0.98, 1.02, 1.01]
-  },
+  "noise_mode": "add",
+  "noise_ratio": 0.1,
+  "n_samples_actual": 1111,
   "cluster_configs": [
     {
       "size": 250,
-      "mean": [1.5, 2.0, -0.5, 1.0],
-      "covariance": [[1.0, 0.0, ...], ...]
+      "mean": [0.0, 0.0, 0.0, 0.0],
+      "covariance": [[1.0, ...], ...]
     },
     ...
-  ]
+  ],
+  "scale_params": {
+    "method": "zscore",
+    "mean": [0.01, -0.02, 0.03, -0.01],
+    "std": [1.42, 1.38, 1.45, 1.40]
+  }
 }
 ```
 
-### manifest.csv (batch experiments)
-```csv
-scenario,seed,filepath,d,K,overlap_level,...
-baseline_easy,42,experiments/.../seed42.csv,4,4,low,...
-baseline_easy,123,experiments/.../seed123.csv,4,4,low,...
-```
+---
 
-Use this to:
-- Track all experimental conditions
-- Join with results for analysis
-- Reproduce specific datasets
+## 🎯 Best Practices
+
+### ✅ DO
+
+- **Set `random_state`** for reproducibility
+- **Use multiple seeds** (≥5) for statistical significance
+- **Start simple** (low overlap, no noise) then increase difficulty
+- **Filter noise points** (`y_true >= 0`) when evaluating against ground truth
+- **Use `noise_mode='add'`** when comparing noise robustness
+- **Check `n_samples_actual`** in metadata for actual dataset size
+- **Save metadata** with every dataset
+
+### ❌ DON'T
+
+- Use only 1 seed (not statistically robust)
+- Ignore noise points in evaluation (include them or filter consistently)
+- Use `noise_ratio > 0.5` (unrealistic)
+- Use `missing_rate > 0.5` (unrealistic)
+- Forget to check if `d << n_samples` (need ~100×d samples minimum)
 
 ---
 
-## 🔬 Research Best Practices
+## 🆘 Troubleshooting
 
-### 1. Always use multiple seeds (≥5)
+### Problem: Clusters look identical despite changing noise_ratio
+
+**Cause**: Using `noise_mode='replace'` (default) changes cluster sizes  
+**Solution**: Use `noise_mode='add'` to keep cluster structure constant
 
 ```python
-seeds = [42, 123, 456, 789, 1024]
-for seed in seeds:
-    spec = EnhancedSimSpec(..., random_state=seed)
-    # Generate and evaluate
+# Wrong: cluster size changes with noise
+spec = EnhancedSimSpec(noise_ratio=0.2, noise_mode='replace')  
+
+# Right: cluster size stays constant
+spec = EnhancedSimSpec(noise_ratio=0.2, noise_mode='add')
 ```
 
-Report: **Mean ± Std** across seeds
+### Problem: Algorithm performs poorly on all datasets
 
-### 2. Test on easy → medium → hard progression
+**Check**:
+1. Is `overlap_level='high'`? → Clusters may be truly inseparable
+2. Is `noise_ratio > 0.3`? → Too much noise
+3. Is `d > 16` without enough samples? → Curse of dimensionality
+4. Are you including noise points in evaluation? → Filter with `y_true >= 0`
 
+### Problem: "ValueError: noise_ratio must be < 1.0"
+
+**Cause**: Using `noise_mode='add'` with `noise_ratio ≥ 1.0`  
+**Solution**: Use lower noise_ratio (e.g., 0.1-0.3)
+
+### Problem: Clusters too easy to separate
+
+**Solution**: Increase difficulty
 ```python
-difficulties = [
-    {'overlap': 'low', 'noise': 0.05},    # Easy
-    {'overlap': 'medium', 'noise': 0.10}, # Medium
-    {'overlap': 'high', 'noise': 0.20},   # Hard
-]
+spec = EnhancedSimSpec(
+    overlap_level='high',      # Lower separation
+    noise_ratio=0.2,           # More noise
+    noise_mode='add',
+    shape_mode='elliptical',   # Non-spherical
+    size_mode='imbalanced_factor',  # Unequal sizes
+    imbalance_factor=10.0
+)
 ```
 
-Helps understand when algorithm breaks down.
+### Problem: Generated data looks unrealistic
 
-### 3. Control one variable at a time
+**Remember**: This is **simulated** data from ideal statistical models, not real-world data.
 
-❌ **Bad**: Change d, K, overlap, and noise simultaneously  
-✅ **Good**: Fix d=4, K=4, noise=0.1, vary overlap
-
-Makes results interpretable.
-
-### 4. Include baselines
-
-Always compare against:
-- K-means (simple, fast)
-- GMM (model-based)
-- Agglomerative (hierarchical)
-
-### 5. Use appropriate metrics
-
-| Metric | Measures | When to use |
-|--------|----------|-------------|
-| ARI | Agreement with ground truth | Always (primary) |
-| NMI | Information shared | Always (secondary) |
-| Silhouette | Internal cohesion | When no ground truth |
-| Davies-Bouldin | Cluster separation | When no ground truth |
-
-**Never** use only internal metrics (Silhouette, DB) for simulated data—you have ground truth!
-
-### 6. Document everything
-
-Save all configurations:
+**For more realism**:
 ```python
-import json
-with open('experiment_config.json', 'w') as f:
-    json.dump(spec.to_dict(), f, indent=2)
+spec = EnhancedSimSpec(
+    dim_mode='pca_like',           # Realistic variance decay
+    pca_decay_rate=0.6,
+    random_rotation=True,          # Arbitrary coordinates
+    shape_mode='elliptical',       # Non-spherical
+    shape_control='per_cluster',   # Varying shapes
+    size_mode='imbalanced_dirichlet',  # Natural variation
+    dirichlet_alpha=0.5,
+    noise_ratio=0.15,
+    noise_type='mixture'           # Realistic noise
+)
 ```
 
-Future you will thank you.
+### Problem: Too slow for large experiments
 
----
-
-## 🎯 Example Research Questions
-
-Use this generator to answer:
-
-1. **"Does my algorithm scale to high dimensions?"**
-   - Vary `d` from 2 to 64
-   - Keep other params fixed
-   - Plot performance vs d
-
-2. **"How does cluster imbalance affect clustering?"**
-   - Fix d=4, K=5
-   - Vary `imbalance_factor` from 1.0 to 20.0
-   - Compare algorithms
-
-3. **"Is my method robust to outliers?"**
-   - Vary `noise_ratio` from 0.0 to 0.5
-   - Use `noise_type='t_df'` (heavy-tailed)
-   - Check performance degradation
-
-4. **"Can I handle non-spherical clusters?"**
-   - Set `shape_mode='elliptical'`
-   - Vary `elongation_ratio` from 1.0 to 10.0
-   - Compare with K-means (fails) and GMM (succeeds)
-
-5. **"How many clusters can I detect?"**
-   - Fix d=8, overlap='medium'
-   - Vary K from 2 to 30
-   - Check at what K performance drops
-
----
-
-## 🚀 Advanced Usage
-
-### Custom covariance structure
-
+**Solution**: Parallel processing
 ```python
-from clustering.examples.enhanced_data import EnhancedSimGenerator
-import numpy as np
+from joblib import Parallel, delayed
 
-generator = EnhancedSimGenerator(spec)
+specs = [...]  # List of EnhancedSimSpec objects
 
-# Override covariance for specific cluster
-custom_cov = np.array([
-    [2.0, 0.8, 0.0, 0.0],
-    [0.8, 1.5, 0.0, 0.0],
-    [0.0, 0.0, 0.5, 0.2],
-    [0.0, 0.0, 0.2, 0.5]
-])
-generator.cluster_configs[0].covariance = custom_cov
-
-# Generate with custom config
-df, metadata = generator.generate()
-```
-
-### Add custom noise distribution
-
-```python
-class CustomSimGenerator(EnhancedSimGenerator):
-    def _generate_noise(self):
-        # Your custom noise distribution
-        n_noise = int(self.spec.n_samples * self.spec.noise_ratio)
-        X_noise = your_custom_distribution(size=(n_noise, self.spec.d))
-        y_noise = np.full(n_noise, -1)
-        return X_noise, y_noise
-```
-
-### Streaming generation (memory-efficient)
-
-```python
-def generate_batch(spec, batch_size=1000):
-    """Generate data in batches to save memory."""
-    generator = EnhancedSimGenerator(spec)
-    
-    for cluster_config in generator.cluster_configs:
-        for start in range(0, cluster_config.size, batch_size):
-            end = min(start + batch_size, cluster_config.size)
-            size = end - start
-            
-            X_batch = generator.rng.multivariate_normal(
-                cluster_config.mean,
-                cluster_config.covariance,
-                size=size
-            )
-            
-            yield X_batch
+results = Parallel(n_jobs=-1)(
+    delayed(lambda s: EnhancedSimGenerator(s).generate())(spec)
+    for spec in specs
+)
 ```
 
 ---
 
-## 📞 Getting Help
+## 📚 Additional Resources
 
-1. **Check examples**: Run `complete_usage_guide.py`
-2. **Read full docs**: See `SIMULATED_DATA_README.md`
-3. **Check parameters**: See `experiment_config.yaml` for all options
-4. **GitHub issues**: Report bugs or request features
-5. **Email**: amaral-lab@northwestern.edu
-
----
-
-## ✅ Checklist for Your First Experiment
-
-- [ ] Installed package: `pip install -e .`
-- [ ] Ran quick test: `python -m clustering.examples.enhanced_data --help`
-- [ ] Generated one dataset: See "Command Line" section above
-- [ ] Loaded and inspected data
-- [ ] Ran your algorithm on test data
-- [ ] Computed evaluation metrics (ARI, NMI)
-- [ ] Created parameter sweep (vary one parameter)
-- [ ] Used multiple seeds (≥5)
-- [ ] Saved results to CSV
-- [ ] Created comparison plot
-- [ ] Documented experiment configuration
+- **Complete Examples**: `scripts/1_generate_simulated_datasets/usage_guide.py`
+- **Batch Generation**: `scripts/1_generate_simulated_datasets/batch_generation_system.py`
+- **Quick Reference**: `scripts/1_generate_simulated_datasets/quickstart_guide.md`
+- **Config Template**: `scripts/1_generate_simulated_datasets/config.yaml`
 
 ---
 
-## 🎉 Ready to Start!
+## 🔖 Version History
 
-Pick your approach:
+- **v2.0 (Oct 2025)**: Added `noise_mode` parameter, updated docs
+- **v1.5**: Added missing data mechanisms
+- **v1.0**: Initial release
 
-- **Just testing?** → Use Command Line
-- **Python integration?** → Use Python API
-- **Full research project?** → Use YAML + `real_world_workflow.py`
+---
 
-**Start here**: `python complete_usage_guide.py`
+## 📄 Citation
 
-Good luck with your research! 🚀
+If you use this generator in your research, please cite:
+
+```bibtex
+@software{simulated_clustering_generator,
+  title={Enhanced Simulated Clustering Data Generator},
+  author={Research Team},
+  year={2025},
+  version={2.0}
+}
+```
+
+---
+
+## 📞 Support
+
+For issues or questions:
+1. Check this README
+2. See examples in `usage_guide.py`
+3. Open an issue on the repository
+
+---
+
+**Happy Clustering!** 🎯

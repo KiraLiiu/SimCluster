@@ -57,36 +57,24 @@ def spec_to_yaml(spec: EnhancedSimSpec) -> str:
             'K': spec.K,
             'random_state': spec.random_state,
             'scale_method': spec.scale_method,
-            
-            # Dimension structure
             'dim_mode': spec.dim_mode,
             'pca_decay_rate': spec.pca_decay_rate,
             'random_rotation': spec.random_rotation,
-            
-            # Cluster size
             'size_mode': spec.size_mode,
             'imbalance_factor': spec.imbalance_factor,
             'dirichlet_alpha': spec.dirichlet_alpha,
             'min_cluster_size': spec.min_cluster_size,
-            
-            # Cluster shape
             'shape_mode': spec.shape_mode,
             'shape_control': spec.shape_control,
             'elongation_ratio': spec.elongation_ratio,
             'base_variance': spec.base_variance,
-            
-            # Cluster placement
             'placement': spec.placement,
             'overlap_level': spec.overlap_level,
             'min_mahalanobis_dist': spec.min_mahalanobis_dist,
-            
-            # Background noise
             'noise_ratio': spec.noise_ratio,
             'noise_type': spec.noise_type,
             'noise_t_df': spec.noise_t_df,
             'noise_mixture_weight': spec.noise_mixture_weight,
-            
-            # Missing data
             'missing_mechanism': spec.missing_mechanism,
             'missing_rate': spec.missing_rate,
             'mar_feature_idx': spec.mar_feature_idx,
@@ -162,29 +150,40 @@ def generate_data():
             noise_type=params.get('noise_type', 'uniform_box'),
             missing_mechanism=params.get('missing_mechanism', 'none'),
             missing_rate=params.get('missing_rate', 0.1),
+            return_scaled=False
         )
+        
+        print(f"Generating data with scale_method: {spec.scale_method}")
         
         # Generate data
         generator = EnhancedSimGenerator(spec)
         df, metadata = generator.generate()
         
-        # Determine which data to send based on scale_method
+        print(f"Data generated. Shape: {df.shape}")
+        
+        # Get feature columns
+        feature_cols = [c for c in df.columns if c.startswith('x')]
+        
+        # Choose which data to send based on scale_method
         if spec.scale_method != 'none' and 'X_scaled' in df.attrs:
-            # Use scaled data for visualization
-            feature_cols = [c for c in df.columns if c.startswith('x')]
+            print("Using scaled data for visualization")
             df_to_send = df.copy()
             df_to_send[feature_cols] = df.attrs['X_scaled']
         else:
-            # Use original data
+            print("Using raw data for visualization")
             df_to_send = df
         
-        # Convert DataFrame to list of dictionaries with proper type conversion
+        # Convert metadata to serializable format
+        meta_serializable = convert_to_serializable(metadata)
+        
+        print("Metadata converted to serializable format")
+        
+        # Convert DataFrame to records
         data_records = []
         for _, row in df_to_send.iterrows():
             record = {}
             for col in df_to_send.columns:
                 val = row[col]
-                # Convert numpy types to native Python types
                 if isinstance(val, (np.integer, np.int64, np.int32)):
                     record[col] = int(val)
                 elif isinstance(val, (np.floating, np.float64, np.float32)):
@@ -195,26 +194,31 @@ def generate_data():
                     record[col] = val
             data_records.append(record)
         
-        # Count noise points safely
-        noise_count = int((df_to_send['y_true'] == -1).sum())
+        print(f"Converted {len(data_records)} records")
         
         # Prepare response
         response = {
             'success': True,
             'data': data_records,
-            'metadata': serializable_metadata,  # Already converted earlier
+            'metadata': meta_serializable,
             'n_samples': int(len(df_to_send)),
             'n_clusters': int(spec.K),
             'n_dimensions': int(spec.d),
-            'n_noise': noise_count
+            'n_noise': int((df_to_send['y_true'] == -1).sum())
         }
+        
+        print("Response prepared successfully")
         
         return jsonify(response)
     
     except Exception as e:
         import traceback
         error_details = traceback.format_exc()
-        print(f"Error in /api/generate: {error_details}")
+        print("=" * 60)
+        print("ERROR in /api/generate:")
+        print("=" * 60)
+        print(error_details)
+        print("=" * 60)
         return jsonify({
             'success': False,
             'error': str(e),
@@ -235,7 +239,6 @@ def download_data():
     try:
         params = request.json
         
-        # Create specification
         spec = EnhancedSimSpec(
             n_samples=params.get('n_samples', 1000),
             d=params.get('d', 4),
@@ -253,23 +256,20 @@ def download_data():
             overlap_level=params.get('overlap_level', 'medium'),
             noise_ratio=params.get('noise_ratio', 0.1),
             noise_type=params.get('noise_type', 'uniform_box'),
+            return_scaled=False
         )
         
-        # Generate data
         generator = EnhancedSimGenerator(spec)
         df, metadata = generator.generate()
         
-        # Determine which data to export based on scale_method
+        feature_cols = [c for c in df.columns if c.startswith('x')]
+        
         if spec.scale_method != 'none' and 'X_scaled' in df.attrs:
-            # Export scaled data
-            feature_cols = [c for c in df.columns if c.startswith('x')]
             df_export = df.copy()
             df_export[feature_cols] = df.attrs['X_scaled']
         else:
-            # Export original data
             df_export = df
         
-        # Convert to CSV string
         csv_string = df_export.to_csv(index=False)
         
         return jsonify({
@@ -296,7 +296,6 @@ def download_config():
     try:
         params = request.json
         
-        # Create specification
         spec = EnhancedSimSpec(
             n_samples=params.get('n_samples', 1000),
             d=params.get('d', 4),
@@ -320,7 +319,6 @@ def download_config():
             missing_rate=params.get('missing_rate', 0.1),
         )
         
-        # Generate YAML config
         yaml_content = spec_to_yaml(spec)
         
         return jsonify({
@@ -347,7 +345,6 @@ def download_package():
     try:
         params = request.json
         
-        # Create specification
         spec = EnhancedSimSpec(
             n_samples=params.get('n_samples', 1000),
             d=params.get('d', 4),
@@ -369,23 +366,20 @@ def download_package():
             noise_type=params.get('noise_type', 'uniform_box'),
             missing_mechanism=params.get('missing_mechanism', 'none'),
             missing_rate=params.get('missing_rate', 0.1),
+            return_scaled=False
         )
         
-        # Generate data
         generator = EnhancedSimGenerator(spec)
         df, metadata = generator.generate()
         
-        # Determine which data to export based on scale_method
+        feature_cols = [c for c in df.columns if c.startswith('x')]
+        
         if spec.scale_method != 'none' and 'X_scaled' in df.attrs:
-            # Export scaled data
-            feature_cols = [c for c in df.columns if c.startswith('x')]
             df_export = df.copy()
             df_export[feature_cols] = df.attrs['X_scaled']
         else:
-            # Export original data
             df_export = df
         
-        # Get CSV and YAML
         csv_string = df_export.to_csv(index=False)
         yaml_content = spec_to_yaml(spec)
         
