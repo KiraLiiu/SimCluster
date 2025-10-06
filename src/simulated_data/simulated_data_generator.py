@@ -30,8 +30,6 @@ def convert_numpy_types(obj):
         return {key: convert_numpy_types(value) for key, value in obj.items()}
     elif isinstance(obj, list):
         return [convert_numpy_types(item) for item in obj]
-    elif isinstance(obj, tuple):
-        return tuple(convert_numpy_types(item) for item in obj)
     else:
         return obj
 
@@ -63,6 +61,7 @@ class EnhancedSimSpec:
     
     # Scaling (output only)
     scale_method: Literal['none', 'zscore', 'minmax'] = 'zscore'
+    return_scaled: bool = False  # If True, return scaled data in main DataFrame
     
     # Dimension variance mode
     dim_mode: Literal['pca_like', 'equal'] = 'pca_like'
@@ -159,23 +158,48 @@ class EnhancedSimGenerator:
         # 11. Apply scaling (output stage)
         X_scaled, scale_params = self._apply_scaling(X_raw)
         
+        # Scale centers and covariances using the same parameters
+        centers_scaled = self._scale_centers(centers, scale_params)
+        covariances_scaled = self._scale_covariances(covariances, scale_params)
+        
         # 12. Create DataFrame
         feature_cols = [f'x{i}' for i in range(self.spec.d)]
-        df = pd.DataFrame(X_raw, columns=feature_cols)
-        df['y_true'] = y_true.astype(int)
         
-        # Add scaled version
+        # Choose which data to put in main DataFrame
+        if self.spec.return_scaled and self.spec.scale_method != 'none':
+            # Return scaled data in main DataFrame
+            df = pd.DataFrame(X_scaled, columns=feature_cols)
+            df['y_true'] = y_true.astype(int)
+            # Store raw data in attrs
+            df.attrs['X_raw'] = X_raw
+        else:
+            # Return raw data in main DataFrame (default behavior)
+            df = pd.DataFrame(X_raw, columns=feature_cols)
+            df['y_true'] = y_true.astype(int)
+            # Store scaled data in attrs
+            df.attrs['X_scaled'] = X_scaled
+        
+        # Always create both versions for completeness
         df_scaled = pd.DataFrame(X_scaled, columns=feature_cols)
         
         # 13. Prepare metadata
-        metadata = self._prepare_metadata(scale_params)
+        metadata = self._prepare_metadata(scale_params, centers_scaled, covariances_scaled)
         
         # Store in df.attrs for easy access
         df.attrs['metadata'] = metadata
-        df.attrs['X_scaled'] = X_scaled
         df.attrs['mask_missing'] = mask_missing
         df.attrs['centers_true'] = centers
         df.attrs['covariances_true'] = covariances
+        
+        # Store both raw and scaled data for access
+        if self.spec.return_scaled and self.spec.scale_method != 'none':
+            # Main DataFrame has scaled data
+            if 'X_raw' not in df.attrs:
+                df.attrs['X_raw'] = X_raw
+        else:
+            # Main DataFrame has raw data  
+            if 'X_scaled' not in df.attrs:
+                df.attrs['X_scaled'] = X_scaled
         
         return df, metadata
     
@@ -374,22 +398,60 @@ class EnhancedSimGenerator:
         if n_noise == 0:
             return np.empty((0, self.spec.d)), np.empty(0, dtype=int)
         
+        # Calculate dynamic bounding box from cluster centers
+        centers = np.array([config.mean for config in self.cluster_configs])
+        
+        # Find range of cluster centers
+        min_vals = centers.min(axis=0)
+        max_vals = centers.max(axis=0)
+        
+        # Estimate maximum standard deviation across all clusters
+        max_std = 0
+        for config in self.cluster_configs:
+            # Get maximum eigenvalue (largest variance direction)
+            eigenvalues = np.linalg.eigvalsh(config.covariance)
+            max_std = max(max_std, np.sqrt(eigenvalues.max()))
+        
+        # Expand bounding box: center range + 3*std (covers ~99.7% of data)
+        margin = 3 * max_std
+        min_vals = min_vals - margin
+        max_vals = max_vals + margin
+        
+        # Calculate center and scale for t-distribution
+        center_mean = centers.mean(axis=0)
+        center_std = centers.std(axis=0)
+        global_std = max(center_std.max(), max_std, 1.0)  # Ensure minimum scale
+        
         if self.spec.noise_type == 'uniform_box':
-            # Uniform in bounding box
-            data_range = 6.0  # Approximate data range
-            X_noise = self.rng.uniform(-data_range, data_range, size=(n_noise, self.spec.d))
+            # Uniform in dynamically calculated bounding box
+            X_noise = np.zeros((n_noise, self.spec.d))
+            for dim in range(self.spec.d):
+                X_noise[:, dim] = self.rng.uniform(
+                    min_vals[dim], max_vals[dim], size=n_noise
+                )
             
         elif self.spec.noise_type == 't_df':
-            # Heavy-tailed t distribution
+            # Heavy-tailed t distribution, scaled to data range
             X_noise = self.rng.standard_t(self.spec.noise_t_df, size=(n_noise, self.spec.d))
+            # Scale and shift to match data distribution
+            X_noise = center_mean + X_noise * global_std * 2
             
         elif self.spec.noise_type == 'mixture':
             # Mixture of uniform and t
             n_uniform = int(n_noise * self.spec.noise_mixture_weight)
             n_t = n_noise - n_uniform
             
-            X_uniform = self.rng.uniform(-6, 6, size=(n_uniform, self.spec.d))
+            # Uniform part (using dynamic bounding box)
+            X_uniform = np.zeros((n_uniform, self.spec.d))
+            for dim in range(self.spec.d):
+                X_uniform[:, dim] = self.rng.uniform(
+                    min_vals[dim], max_vals[dim], size=n_uniform
+                )
+            
+            # t-distribution part (scaled to data range)
             X_t = self.rng.standard_t(self.spec.noise_t_df, size=(n_t, self.spec.d))
+            X_t = center_mean + X_t * global_std * 2
+            
             X_noise = np.vstack([X_uniform, X_t])
         
         else:
@@ -489,7 +551,11 @@ class EnhancedSimGenerator:
         return mask
     
     def _apply_scaling(self, X: np.ndarray) -> Tuple[np.ndarray, Dict[str, Any]]:
-        """Apply scaling transformation (output stage only)."""
+        """
+        Apply scaling transformation.
+        
+        Returns the scaled data and scaling parameters.
+        """
         if self.spec.scale_method == 'none':
             return X.copy(), {'method': 'none'}
         
@@ -516,11 +582,107 @@ class EnhancedSimGenerator:
         else:
             raise ValueError(f"Unknown scale_method: {self.spec.scale_method}")
     
-    def _prepare_metadata(self, scale_params: Dict[str, Any]) -> Dict[str, Any]:
-        """Prepare complete metadata dictionary."""
+    def _scale_centers(self, centers: np.ndarray, scale_params: Dict[str, Any]) -> np.ndarray:
+        """
+        Apply the same scaling to cluster centers.
+        
+        Parameters
+        ----------
+        centers : np.ndarray
+            Original cluster centers (K × d)
+        scale_params : dict
+            Scaling parameters from _apply_scaling
+            
+        Returns
+        -------
+        centers_scaled : np.ndarray
+            Scaled cluster centers
+        """
+        method = scale_params['method']
+        
+        if method == 'none':
+            return centers.copy()
+        
+        elif method == 'zscore':
+            mean = np.array(scale_params['mean'])
+            std = np.array(scale_params['std'])
+            return (centers - mean) / std
+        
+        elif method == 'minmax':
+            data_min = np.array(scale_params['min'])
+            data_max = np.array(scale_params['max'])
+            return (centers - data_min) / (data_max - data_min)
+        
+        else:
+            raise ValueError(f"Unknown method: {method}")
+    
+    def _scale_covariances(self, covariances: List[np.ndarray], 
+                          scale_params: Dict[str, Any]) -> List[np.ndarray]:
+        """
+        Apply the same scaling to covariance matrices.
+        
+        For z-score: Σ_scaled = Σ / (std × std^T)
+        For min-max: Σ_scaled = Σ / (range × range^T)
+        
+        Parameters
+        ----------
+        covariances : list of np.ndarray
+            Original covariance matrices
+        scale_params : dict
+            Scaling parameters
+            
+        Returns
+        -------
+        covariances_scaled : list of np.ndarray
+            Scaled covariance matrices
+        """
+        method = scale_params['method']
+        
+        if method == 'none':
+            return [cov.copy() for cov in covariances]
+        
+        elif method == 'zscore':
+            std = np.array(scale_params['std'])
+            scale_matrix = np.outer(std, std)
+            return [cov / scale_matrix for cov in covariances]
+        
+        elif method == 'minmax':
+            data_min = np.array(scale_params['min'])
+            data_max = np.array(scale_params['max'])
+            data_range = data_max - data_min
+            scale_matrix = np.outer(data_range, data_range)
+            return [cov / scale_matrix for cov in covariances]
+        
+        else:
+            raise ValueError(f"Unknown method: {method}")
+    
+    def _prepare_metadata(self, scale_params: Dict[str, Any],
+                         centers_scaled: np.ndarray,
+                         covariances_scaled: List[np.ndarray]) -> Dict[str, Any]:
+        """
+        Prepare complete metadata dictionary.
+        
+        Parameters
+        ----------
+        scale_params : dict
+            Scaling parameters
+        centers_scaled : np.ndarray
+            Scaled cluster centers
+        covariances_scaled : list of np.ndarray
+            Scaled covariance matrices
+        """
         metadata = self.spec.to_dict()
         metadata['scale_params'] = scale_params
-        metadata['cluster_configs'] = [c.to_dict() for c in self.cluster_configs]
+        
+        # Store scaled cluster configs
+        metadata['cluster_configs'] = []
+        for i, config in enumerate(self.cluster_configs):
+            metadata['cluster_configs'].append({
+                'size': int(config.size),
+                'mean': centers_scaled[i].tolist(),  # Scaled!
+                'covariance': covariances_scaled[i].tolist()  # Scaled!
+            })
+        
         metadata['n_samples_actual'] = sum(c.size for c in self.cluster_configs) + \
                                        int(self.spec.n_samples * self.spec.noise_ratio)
         return metadata
@@ -529,33 +691,33 @@ class EnhancedSimGenerator:
 def save_dataset(df: pd.DataFrame, metadata: Dict[str, Any], 
                  output_path: str, save_scaled: bool = True):
     """Save dataset and metadata to files."""
-    output_path = Path(output_path)
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path_obj = Path(output_path)
+    output_path_obj.parent.mkdir(parents=True, exist_ok=True)
     
     # Save raw data
-    df.to_csv(output_path, index=False)
+    df.to_csv(output_path_obj, index=False)
     
     # Save scaled version if requested
     if save_scaled and 'X_scaled' in df.attrs:
-        scaled_path = output_path.with_name(output_path.stem + '_scaled.csv')
+        scaled_path = output_path_obj.with_name(output_path_obj.stem + '_scaled.csv')
         df_scaled = df.copy()
         feature_cols = [c for c in df.columns if c.startswith('x')]
         df_scaled[feature_cols] = df.attrs['X_scaled']
         df_scaled.to_csv(scaled_path, index=False)
     
     # Save metadata
-    meta_path = output_path.with_suffix('.json')
+    meta_path = output_path_obj.with_suffix('.json')
+    # Convert numpy types for JSON serialization
+    metadata_json = convert_numpy_types(metadata)
     with open(meta_path, 'w') as f:
-        # Convert numpy types to native Python types for JSON serialization
-        serializable_metadata = convert_numpy_types(metadata)
-        json.dump(serializable_metadata, f, indent=2)
+        json.dump(metadata_json, f, indent=2)
     
     # Save missing mask if present
     if 'mask_missing' in df.attrs and df.attrs['mask_missing'].any():
-        mask_path = output_path.with_name(output_path.stem + '_mask.npy')
+        mask_path = output_path_obj.with_name(output_path_obj.stem + '_mask.npy')
         np.save(mask_path, df.attrs['mask_missing'])
     
-    print(f"Dataset saved to {output_path}")
+    print(f"Dataset saved to {output_path_obj}")
     print(f"Metadata saved to {meta_path}")
 
 

@@ -42,34 +42,145 @@ const ClusteringVizApp = () => {
   const [chartData, setChartData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState('basic');
+  const [backendStatus, setBackendStatus] = useState('checking');
 
-  // Generate simulated data
-  const generateData = () => {
-    setLoading(true);
-    
-    // Simulate data generation with a simple algorithm
-    setTimeout(() => {
-      const generatedData = generateSimulatedData();
-      setData(generatedData);
-      updateChartData(generatedData);
-      setLoading(false);
-    }, 500);
+  // Check backend health on mount
+  useEffect(() => {
+    checkBackendHealth();
+  }, []);
+
+  const checkBackendHealth = async () => {
+    try {
+      const response = await fetch('http://localhost:5001/api/health');
+      if (response.ok) {
+        setBackendStatus('connected');
+      } else {
+        setBackendStatus('disconnected');
+      }
+    } catch (error) {
+      setBackendStatus('disconnected');
+    }
   };
 
-  // Simple data generation function (mimics the Python generator)
+  // Initial data generation after backend check
+  useEffect(() => {
+    if (backendStatus !== 'checking') {
+      generateData();
+    }
+  }, [backendStatus]);
+
+  // Helper function to build params object
+  const buildParamsObject = () => {
+    return {
+      n_samples: nSamples,
+      d: d,
+      K: K,
+      seed: seed,
+      scale_method: scaleMethod,
+      dim_mode: dimMode,
+      pca_decay_rate: pcaDecayRate,
+      random_rotation: randomRotation,
+      size_mode: sizeMode,
+      imbalance_factor: imbalanceFactor,
+      dirichlet_alpha: dirichletAlpha,
+      shape_mode: shapeMode,
+      shape_control: shapeControl,
+      elongation_ratio: elongationRatio,
+      placement: placement,
+      overlap_level: overlapLevel,
+      noise_ratio: noiseRatio,
+      noise_type: noiseType,
+      missing_mechanism: missingMechanism,
+      missing_rate: missingRate,
+    };
+  };
+
+  // Helper function to download a file
+  const downloadFile = (content, filename, mimeType) => {
+    const blob = new Blob([content], { type: mimeType });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  };
+
+  // Generate data using Python backend
+  const generateDataFromBackend = async () => {
+    setLoading(true);
+    
+    try {
+      const response = await fetch('http://localhost:5001/api/generate', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(buildParamsObject()),
+      });
+      
+      const result = await response.json();
+      
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to generate data');
+      }
+      
+      // Transform the data to match expected format
+      const clusters = result.data
+        .filter(point => point.y_true >= 0)
+        .map(point => ({
+          x: point.x0,
+          y: point.x1,
+          label: point.y_true,
+          fullPoint: Object.keys(point)
+            .filter(k => k.startsWith('x'))
+            .map(k => point[k])
+        }));
+      
+      const noise = result.data
+        .filter(point => point.y_true === -1)
+        .map(point => ({
+          x: point.x0,
+          y: point.x1,
+          label: -1,
+          fullPoint: Object.keys(point)
+            .filter(k => k.startsWith('x'))
+            .map(k => point[k])
+        }));
+      
+      const centers = result.metadata.cluster_configs.map(c => c.mean);
+      
+      const generatedData = {
+        clusters,
+        noise,
+        centers,
+        K: result.n_clusters,
+        d: result.n_dimensions,
+        metadata: result.metadata
+      };
+      
+      setData(generatedData);
+      updateChartData(generatedData);
+    } catch (error) {
+      console.error('Error generating data:', error);
+      alert(`Failed to generate data: ${error.message}\n\nMake sure the Flask server is running:\npython api/server.py`);
+    }
+    
+    setLoading(false);
+  };
+
+  // Simple data generation function (JavaScript fallback)
   const generateSimulatedData = () => {
     const rng = seededRandom(seed);
     const clusters = [];
     const noise = [];
     
-    // Calculate cluster sizes
     const nClusterSamples = Math.floor(nSamples * (1 - noiseRatio));
     const clusterSizes = calculateClusterSizes(nClusterSamples, K, sizeMode, imbalanceFactor, dirichletAlpha, rng);
-    
-    // Generate cluster centers
     const centers = generateCenters(K, d, placement, overlapLevel, rng);
     
-    // Generate data for each cluster
     for (let i = 0; i < K; i++) {
       const clusterData = generateCluster(
         centers[i],
@@ -83,22 +194,35 @@ const ClusteringVizApp = () => {
       clusters.push(...clusterData);
     }
     
-    // Generate noise
     const nNoise = nSamples - nClusterSamples;
     for (let i = 0; i < nNoise; i++) {
       noise.push(generateNoisePoint(d, noiseType, rng));
     }
     
-    return {
-      clusters,
-      noise,
-      centers,
-      K,
-      d
-    };
+    return { clusters, noise, centers, K, d };
   };
 
-  // Helper functions
+  // Generate using JavaScript fallback
+  const generateDataFromJS = () => {
+    setLoading(true);
+    setTimeout(() => {
+      const generatedData = generateSimulatedData();
+      setData(generatedData);
+      updateChartData(generatedData);
+      setLoading(false);
+    }, 500);
+  };
+
+  // Generate data
+  const generateData = () => {
+    if (backendStatus === 'connected') {
+      generateDataFromBackend();
+    } else {
+      generateDataFromJS();
+    }
+  };
+
+  // Helper functions for data generation
   function seededRandom(seed) {
     let state = seed;
     return {
@@ -107,7 +231,6 @@ const ClusteringVizApp = () => {
         return state / 233280;
       },
       normal: () => {
-        // Box-Muller transform
         const u1 = Math.random();
         const u2 = Math.random();
         return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
@@ -131,7 +254,6 @@ const ClusteringVizApp = () => {
       weights = weights.map(w => w / sum);
       return weights.map(w => Math.floor(total * w));
     } else {
-      // Dirichlet approximation
       let weights = Array.from({length: k}, () => Math.pow(rng.random(), alpha));
       const sum = weights.reduce((a, b) => a + b, 0);
       weights = weights.map(w => w / sum);
@@ -158,7 +280,6 @@ const ClusteringVizApp = () => {
         centers.push(center);
       }
     } else {
-      // Default: spread along first dimension
       for (let i = 0; i < k; i++) {
         const center = Array(dim).fill(0);
         center[0] = ((i / (k - 1)) - 0.5) * 6 * scale;
@@ -176,12 +297,10 @@ const ClusteringVizApp = () => {
       const point = [];
       
       if (shape === 'spherical') {
-        // Isotropic Gaussian
         for (let j = 0; j < dim; j++) {
           point.push(center[j] + rng.normal());
         }
       } else {
-        // Elliptical
         for (let j = 0; j < dim; j++) {
           const scale = Math.pow(elongation, -j / (dim - 1));
           point.push(center[j] + rng.normal() * scale);
@@ -202,7 +321,6 @@ const ClusteringVizApp = () => {
         point.push((rng.random() - 0.5) * 12);
       }
     } else {
-      // t-distribution approximation
       for (let i = 0; i < dim; i++) {
         point.push(rng.normal() * 2);
       }
@@ -227,7 +345,6 @@ const ClusteringVizApp = () => {
     
     const datasets = [];
     
-    // Cluster datasets
     for (let i = 0; i < generatedData.K; i++) {
       const clusterPoints = generatedData.clusters.filter(p => p.label === i);
       datasets.push({
@@ -239,7 +356,6 @@ const ClusteringVizApp = () => {
       });
     }
     
-    // Noise dataset
     if (generatedData.noise.length > 0) {
       datasets.push({
         label: 'Noise',
@@ -250,7 +366,6 @@ const ClusteringVizApp = () => {
       });
     }
     
-    // Center points
     const centerPoints = generatedData.centers.map((c, i) => ({
       x: c[0],
       y: c[1],
@@ -266,20 +381,126 @@ const ClusteringVizApp = () => {
       pointStyle: 'crossRot'
     });
     
-    setChartData({
-      datasets
-    });
+    setChartData({ datasets });
   }
 
-  useEffect(() => {
-    generateData();
-  }, []);
+  // Download CSV from client data
+  const downloadCSVFromClientData = () => {
+    const allPoints = [...data.clusters, ...data.noise];
+    const csv = ['x0,x1,y_true'];
+    
+    allPoints.forEach(point => {
+      csv.push(`${point.x},${point.y},${point.label}`);
+    });
+    
+    const csvContent = csv.join('\n');
+    downloadFile(csvContent, `clustering_data_K${K}_d${d}_n${nSamples}_seed${seed}.csv`, 'text/csv');
+  };
+
+  // Download data as CSV
+  const downloadCSV = async () => {
+    if (!data) {
+      alert('Please generate data first');
+      return;
+    }
+
+    if (backendStatus === 'connected') {
+      try {
+        const response = await fetch('http://localhost:5001/api/download', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(buildParamsObject()),
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+          downloadFile(result.csv, result.filename, 'text/csv');
+        }
+      } catch (error) {
+        alert('Failed to download from backend. Using client-side data instead.');
+        downloadCSVFromClientData();
+      }
+    } else {
+      downloadCSVFromClientData();
+    }
+  };
+
+  // Download YAML config
+  const downloadYAML = async () => {
+    if (!data) {
+      alert('Please generate data first');
+      return;
+    }
+
+    if (backendStatus === 'connected') {
+      try {
+        const response = await fetch('http://localhost:5001/api/download-config', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(buildParamsObject()),
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+          downloadFile(result.yaml, result.filename, 'text/yaml');
+          alert('YAML config downloaded! Use this file to regenerate the exact same dataset with Python.');
+        }
+      } catch (error) {
+        alert('Failed to download config. Make sure the backend is running.');
+      }
+    } else {
+      alert('YAML config download requires the Python backend. Please start the backend server.');
+    }
+  };
+
+  // Download both CSV and YAML
+  const downloadPackage = async () => {
+    if (!data) {
+      alert('Please generate data first');
+      return;
+    }
+
+    if (backendStatus === 'connected') {
+      try {
+        const response = await fetch('http://localhost:5001/api/download-package', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(buildParamsObject()),
+        });
+
+        const result = await response.json();
+        
+        if (result.success) {
+          // Download CSV
+          downloadFile(result.csv, result.csv_filename, 'text/csv');
+          
+          // Download YAML with a small delay
+          setTimeout(() => {
+            downloadFile(result.yaml, result.yaml_filename, 'text/yaml');
+          }, 500);
+          
+          alert(`Downloaded package:\n- ${result.csv_filename}\n- ${result.yaml_filename}\n\nUse the YAML config to regenerate this dataset in Python!`);
+        }
+      } catch (error) {
+        alert('Failed to download package. Make sure the backend is running.');
+      }
+    } else {
+      alert('Package download requires the Python backend. Please start the backend server.');
+    }
+  };
 
   // Custom scatter plot component
   const ScatterPlot = ({ data }) => {
     if (!data) return null;
 
-    // Calculate bounds
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     data.datasets.forEach(dataset => {
       dataset.data.forEach(point => {
@@ -307,7 +528,6 @@ const ClusteringVizApp = () => {
 
     return (
       <svg width={width} height={height} style={{ border: '1px solid #ddd', borderRadius: '4px' }}>
-        {/* Grid lines */}
         <g opacity="0.2">
           {[0, 0.25, 0.5, 0.75, 1].map((t, i) => {
             const x = scaleX(minX + t * (maxX - minX));
@@ -321,15 +541,12 @@ const ClusteringVizApp = () => {
           })}
         </g>
 
-        {/* Axes */}
         <line x1={plotMargin.left} y1={height - plotMargin.bottom} x2={width - plotMargin.right} y2={height - plotMargin.bottom} stroke="black" strokeWidth="2" />
         <line x1={plotMargin.left} y1={plotMargin.top} x2={plotMargin.left} y2={height - plotMargin.bottom} stroke="black" strokeWidth="2" />
 
-        {/* Axis labels */}
         <text x={width / 2} y={height - 10} textAnchor="middle" fontSize="14" fontWeight="bold">Dimension 0</text>
         <text x="15" y={height / 2} textAnchor="middle" fontSize="14" fontWeight="bold" transform={`rotate(-90, 15, ${height / 2})`}>Dimension 1</text>
 
-        {/* Tick labels */}
         {[0, 0.5, 1].map((t, i) => {
           const xVal = minX + t * (maxX - minX);
           const yVal = minY + t * (maxY - minY);
@@ -341,7 +558,6 @@ const ClusteringVizApp = () => {
           );
         })}
 
-        {/* Data points */}
         {data.datasets.map((dataset, datasetIdx) => (
           <g key={datasetIdx}>
             {dataset.data.map((point, pointIdx) => {
@@ -349,7 +565,6 @@ const ClusteringVizApp = () => {
               const cy = scaleY(point.y);
               
               if (dataset.label === 'Centers') {
-                // Draw centers as crosses
                 const size = 10;
                 return (
                   <g key={pointIdx}>
@@ -359,7 +574,6 @@ const ClusteringVizApp = () => {
                   </g>
                 );
               } else {
-                // Draw regular points
                 return (
                   <circle
                     key={pointIdx}
@@ -379,7 +593,6 @@ const ClusteringVizApp = () => {
           </g>
         ))}
 
-        {/* Legend */}
         <g transform={`translate(${width - 150}, 40)`}>
           {data.datasets.map((dataset, idx) => (
             <g key={idx} transform={`translate(0, ${idx * 25})`}>
@@ -427,10 +640,36 @@ const ClusteringVizApp = () => {
       <p style={{ 
         textAlign: 'center', 
         color: '#666',
-        marginBottom: '30px'
+        marginBottom: '10px'
       }}>
         Interactive tool for generating and visualizing simulated clustering datasets
       </p>
+      
+      {/* Backend Status Indicator */}
+      <div style={{
+        textAlign: 'center',
+        marginBottom: '20px',
+        padding: '8px',
+        backgroundColor: backendStatus === 'connected' ? '#e8f5e9' : '#ffebee',
+        borderRadius: '4px',
+        fontSize: '14px'
+      }}>
+        <span style={{
+          display: 'inline-block',
+          width: '10px',
+          height: '10px',
+          borderRadius: '50%',
+          backgroundColor: backendStatus === 'connected' ? '#4CAF50' : '#f44336',
+          marginRight: '8px'
+        }}></span>
+        {backendStatus === 'connected' ? (
+          <span>✅ Connected to Python Backend (using real generator)</span>
+        ) : backendStatus === 'checking' ? (
+          <span>🔄 Checking backend...</span>
+        ) : (
+          <span>⚠️ Backend disconnected (using JavaScript fallback)</span>
+        )}
+      </div>
       
       <div style={{ display: 'flex', gap: '20px' }}>
         {/* Control Panel */}
@@ -809,6 +1048,76 @@ const ClusteringVizApp = () => {
           >
             {loading ? 'Generating...' : 'Generate New Dataset'}
           </button>
+
+          {data && (
+            <div style={{ marginTop: '15px' }}>
+              <h3 style={{ fontSize: '14px', color: '#555', marginBottom: '10px' }}>Export Options</h3>
+              
+              <button
+                onClick={downloadCSV}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginBottom: '8px',
+                  backgroundColor: '#2196F3',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.3s'
+                }}
+              >
+                📊 Download CSV Data
+              </button>
+
+              <button
+                onClick={downloadYAML}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  marginBottom: '8px',
+                  backgroundColor: '#FF9800',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.3s'
+                }}
+              >
+                📝 Download YAML Config
+              </button>
+
+              <button
+                onClick={downloadPackage}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  backgroundColor: '#9C27B0',
+                  color: 'white',
+                  border: 'none',
+                  borderRadius: '4px',
+                  fontSize: '14px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.3s'
+                }}
+              >
+                📦 Download Both (CSV + YAML)
+              </button>
+
+              <div style={{
+                marginTop: '10px',
+                padding: '10px',
+                backgroundColor: '#f0f0f0',
+                borderRadius: '4px',
+                fontSize: '12px',
+                color: '#666'
+              }}>
+                <strong>💡 Tip:</strong> Download the YAML config to regenerate this exact dataset later using Python code!
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Visualization Panel */}
