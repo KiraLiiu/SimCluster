@@ -1,161 +1,115 @@
-# Clustering
 
-Amaral Lab clustering algorithms, including **EDPC** (Enhanced Density Peak Clustering) and comprehensive benchmarking utilities.
+# SimCluster — Simulated Dataset Generator and Shiny App
+
+SimCluster focuses on high-quality simulated datasets for clustering research and benchmarking, plus an interactive Shiny app for data exploration and generation.
+
+Key goals:
+- Provide reproducible, parameterized synthetic datasets covering common clustering challenges.
+- Offer an easy-to-use interactive Shiny app for experiment design and quick exports.
+- Ship scripts to generate benchmark suites for large-scale evaluation.
 
 ## Features
 
-- **EDPC Algorithm**: Enhanced Density Peak Clustering implementation
-- **Advanced Synthetic Data Generator**: Comprehensive simulated dataset generation for clustering benchmarks
-- **Interactive Web App**: Shiny application for data generation and visualization
-- **Benchmark Suite**: 486+ systematically generated datasets for algorithm evaluation
-- **Multiple Study Types**: Dimensionality, noise robustness, cluster overlap, imbalance, missing data, and shape studies
-
----
+- Advanced synthetic dataset generator with configurable:
+	- number of clusters, cluster shapes (spherical/elliptical), dimensionality
+	- overlap, noise/background points, class imbalance
+	- missing-data mechanisms (MCAR / MAR / MNAR)
+- Study generators for benchmarking (dimensionality, overlap, noise, imbalance, shape, missing data)
+- Command-line utilities and example scripts to produce reproducible datasets
+- Shiny web app for interactive parameter tuning, preview, and export
 
 ## Installation
 
 Clone the repository and install into a virtual environment:
 
 ```bash
-git clone https://github.com/amarallab/clustering.git
-cd clustering
+git clone https://github.com/KiraLiiu/clustering.git SimCluster
+cd SimCluster
 python -m venv .venv
 source .venv/bin/activate
 pip install -e .
 ```
 
-This installs the core package along with the command-line scripts:
-
-- `edpc` — entry point for EDPC clustering  
-- `make-synth` — generate synthetic datasets for clustering demos
-
-For development and testing:
+For development (tests & dev dependencies):
 
 ```bash
 pip install -e .[dev]
 ```
 
----
+Note: the project is intentionally focused on simulated datasets and the Shiny front-end. Any clustering algorithm code was removed to keep the repository purpose-specific.
 
 ## Quick Start
 
-### 1. Interactive Web Application
-
-Launch the Shiny app for interactive data generation and visualization:
+1) Run the Shiny app (interactive):
 
 ```bash
 cd shiny
 ./start.sh
 ```
 
-This starts a web interface where you can:
-- Generate synthetic datasets with custom parameters
-- Visualize clustering challenges interactively
-- Export datasets for algorithm testing
+Open the app in your browser (the script prints the local URL). Use the UI to configure dataset parameters, preview, and export CSVs.
 
-### 2. Comprehensive Benchmark Generation
-
-Generate systematic benchmark datasets:
+2) Generate datasets from scripts (batch / reproducible runs):
 
 ```bash
 cd scripts/1_generate_simulated_datasets
 python usage_guide.py
 ```
 
-This creates:
-- **486 benchmark datasets** in `experiments/simulated_data_example/benchmark/`
-- **7 study categories**: dimensionality, imbalance, overlap, noise, missing data, shape, quick test
-- **Automatic visualizations** in `experiments/simulated_data_example/plots/`
+This script demonstrates how to generate study suites and example datasets. Outputs are placed under `experiments/` by default.
 
-### 3. Basic Synthetic Data
-
-For simple datasets:
-
-```bash
-make-synth --kind blobs --n-features 4 --n-clusters 4 --n-samples 1000 --out data.csv --plot data.png
-```
-
-### 4. EDPC Clustering
-
-```bash
-edpc --help  # See available options
-```
-
----
-
-## Generated Datasets
-
-### Study Types Available
-
-1. **Quick Test**: Single dataset for algorithm testing
-2. **Dimensionality Study**: Tests scalability across 2D, 4D, 8D, 16D
-3. **Imbalance Study**: Balanced vs. imbalanced cluster sizes
-4. **Overlap Study**: Low, medium, high cluster overlap levels
-5. **Noise Robustness**: 0%, 10%, 20%, 30% background noise
-6. **Missing Data**: MCAR, MAR, MNAR missing mechanisms
-7. **Shape Study**: Spherical vs. elliptical clusters
-
-### Usage Example
+3) Quick programmatic example (use in your Python experiments):
 
 ```python
 import pandas as pd
 from sklearn.metrics import adjusted_rand_score
 
-# Load any generated dataset
+# Load a generated dataset
 df = pd.read_csv('experiments/simulated_data_example/dimensionality/data_d4.csv')
 X = df[[c for c in df.columns if c.startswith('x')]]
 y_true = df['y_true']
 
-# Run your clustering algorithm
-y_pred = your_algorithm.fit_predict(X)
-ari_score = adjusted_rand_score(y_true, y_pred)
+# Use any clustering algorithm (example placeholder)
+# y_pred = your_algorithm.fit_predict(X)
+# ari_score = adjusted_rand_score(y_true, y_pred)
 ```
 
----
+## Project layout
 
-## Project Structure
+Important folders and files:
 
-```text
-src/
-├── clustering/          # EDPC algorithm and basic utilities
-└── simulated_data/      # Enhanced data generation
+- `scripts/1_generate_simulated_datasets/` — example scripts and `usage_guide.py` to generate benchmark suites
+- `src/simulated_data/` — core synthetic data generator utilities
+- `shiny/` — Shiny application and startup script
+	- `shiny/api/` — backend API used by the app
+	- `shiny/frontend/` — React front-end for the app (used in paired deployments)
+- `experiments/` — (generated) datasets and plots created by the scripts
+- `tests/` — unit tests for the simulated-data generator
 
-scripts/
-└── 1_generate_simulated_datasets/  # Benchmark generation
+## Tests
 
-shiny/                   # Interactive web application
-├── api/                # Backend API
-├── frontend/           # React frontend
-└── start.sh           # Launch script
+Run the test suite with pytest:
 
-experiments/
-└── simulated_data_example/  # Generated datasets and plots
-```
-
----
-
-## Development
-
-Run tests:
 ```bash
 pytest -q
 ```
 
-Generate full documentation:
-```bash
-cd scripts/1_generate_simulated_datasets
-cat quickstart_guide.md
-```
+Focus is on fast unit tests for data generator correctness (shapes, sizes, missingness, reproducibility).
 
----
+## Contributing
+
+If you'd like to contribute:
+
+1. Open an issue describing the feature or dataset study you want to add.
+2. Create a feature branch and implement small, tested changes.
+3. Add or update tests under `tests/` and ensure `pytest -q` passes.
+
+Please keep changes focused on simulated data generation, study definitions, or the Shiny UI.
 
 ## Citation
 
-If you use this package in your work, please cite the Amaral Lab.  
-(Reference details TBD.)
-
----
+If you use SimCluster in research, please cite the Amaral Lab. Provide an appropriate citation (TBD) in publications.
 
 ## License
 
-MIT License © 2025 Feihong Xu & Amaral Lab
+MIT License © 2025 Amaral Lab
