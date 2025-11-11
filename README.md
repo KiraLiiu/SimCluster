@@ -1,5 +1,5 @@
 
-# SimCluster — Simulated Dataset Generator and Shiny App
+# SimCluster — Simulated Dataset Generator for Benchmarking Clustering Algorithms
 
 SimCluster focuses on high-quality simulated datasets for clustering research and benchmarking, plus an interactive Shiny app for data exploration and generation.
 
