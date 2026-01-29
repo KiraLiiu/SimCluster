@@ -38,8 +38,8 @@ from typing import Dict, List
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'src'))
 
 from simulated_data.simulated_data_generator import (
-    EnhancedSimSpec, 
-    EnhancedSimGenerator,
+    SimSpec, 
+    SimGenerator,
     save_dataset
 )
 
@@ -63,7 +63,7 @@ def example_1_quick_test():
     print("="*70)
     print("Purpose: Generate simple well-separated data to verify algorithm works\n")
     
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=500,
         d=2,
         K=3,
@@ -74,7 +74,7 @@ def example_1_quick_test():
         shape_mode='spherical'
     )
     
-    generator = EnhancedSimGenerator(spec)
+    generator = SimGenerator(spec)
     df, metadata = generator.generate()
     
     # Save
@@ -131,7 +131,7 @@ def example_2_noise_mode_comparison():
     
     for row_idx, noise_ratio in enumerate(noise_levels):
         for col_idx, mode in enumerate(modes):
-            spec = EnhancedSimSpec(
+            spec = SimSpec(
                 n_samples=1000,
                 d=2,
                 K=3,
@@ -142,7 +142,7 @@ def example_2_noise_mode_comparison():
                 shape_mode='spherical'
             )
             
-            generator = EnhancedSimGenerator(spec)
+            generator = SimGenerator(spec)
             df, metadata = generator.generate()
             
             # Count samples
@@ -211,7 +211,7 @@ def example_3_dimensionality_study():
     results = []
     
     for d in dimensions:
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=1000,
             d=d,
             K=5,
@@ -223,7 +223,7 @@ def example_3_dimensionality_study():
             noise_mode='add'
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Save
@@ -297,7 +297,7 @@ def example_4_imbalance_study():
     axes = axes.flatten()
     
     for idx, config in enumerate(configs):
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=1000,
             d=4,
             K=5,
@@ -311,7 +311,7 @@ def example_4_imbalance_study():
             noise_mode='add'
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Save
@@ -368,7 +368,7 @@ def example_5_overlap_study():
     fig, axes = plt.subplots(1, 3, figsize=(18, 5))
     
     for idx, overlap in enumerate(overlap_levels):
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=500,
             d=2,
             K=4,
@@ -379,7 +379,7 @@ def example_5_overlap_study():
             noise_mode='add'
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Save
@@ -441,7 +441,7 @@ def example_6_noise_robustness():
     
     for row_idx, noise_type in enumerate(noise_types):
         for col_idx, noise_ratio in enumerate(noise_levels):
-            spec = EnhancedSimSpec(
+            spec = SimSpec(
                 n_samples=500,
                 d=2,
                 K=3,
@@ -452,7 +452,7 @@ def example_6_noise_robustness():
                 noise_type=noise_type
             )
             
-            generator = EnhancedSimGenerator(spec)
+            generator = SimGenerator(spec)
             df, metadata = generator.generate()
             
             # Save representative cases
@@ -503,7 +503,7 @@ def example_7_missing_data():
     mechanisms = ['none', 'MCAR', 'MAR', 'MNAR']
     
     for mechanism in mechanisms:
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=1000,
             d=4,
             K=4,
@@ -515,7 +515,7 @@ def example_7_missing_data():
             missing_rate=0.2
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Save
@@ -554,7 +554,7 @@ def example_8_shape_test():
     fig, axes = plt.subplots(1, 3, figsize=(18, 5))
     
     for idx, config in enumerate(shapes):
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=500,
             d=2,
             K=3,
@@ -567,7 +567,7 @@ def example_8_shape_test():
             noise_mode='add'
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Save
@@ -633,13 +633,13 @@ def example_9_full_benchmark():
     manifest = []
     
     for i, config in enumerate(configs, 1):
-        spec = EnhancedSimSpec(
+        spec = SimSpec(
             n_samples=1000,
             noise_mode='add',
             **config
         )
         
-        generator = EnhancedSimGenerator(spec)
+        generator = SimGenerator(spec)
         df, metadata = generator.generate()
         
         # Create filename

@@ -56,7 +56,7 @@ class ClusterConfig:
 
 
 @dataclass
-class EnhancedSimSpec:
+class SimSpec:
     """
     Complete specification for enhanced simulated dataset v3.0.
     
@@ -127,10 +127,10 @@ class EnhancedSimSpec:
         return d
 
 
-class EnhancedSimGenerator:
+class SimGenerator:
     """Generator for enhanced simulated clustering datasets v3.0."""
     
-    def __init__(self, spec: EnhancedSimSpec):
+    def __init__(self, spec: SimSpec):
         self.spec = spec
         self.rng = np.random.RandomState(spec.random_state)
         self.cluster_configs: List[ClusterConfig] = []
@@ -799,7 +799,7 @@ def cli():
     except ValueError:
         overlap_level = args.overlap_level
     
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=args.n_samples,
         d=args.d,
         K=args.K,
@@ -813,7 +813,7 @@ def cli():
         missing_rate=args.missing_rate,
     )
     
-    generator = EnhancedSimGenerator(spec)
+    generator = SimGenerator(spec)
     df, metadata = generator.generate()
     
     save_dataset(df, metadata, args.output)

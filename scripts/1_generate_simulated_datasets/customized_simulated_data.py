@@ -25,8 +25,8 @@ import seaborn as sns
 sys.path.append(str(Path(__file__).resolve().parents[2] / 'src'))
 
 from simulated_data.simulated_data_generator import (
-    EnhancedSimSpec, 
-    EnhancedSimGenerator,
+    SimSpec, 
+    SimGenerator,
     save_dataset
     )
 
@@ -40,7 +40,7 @@ from simulated_data.simulated_data_generator import (
 output_dir = '../../data/simulated_datasets/'
 
 # Create specification
-spec = EnhancedSimSpec(
+spec = SimSpec(
     n_samples=1000,
     d=2,
     K=2,
@@ -54,7 +54,7 @@ spec = EnhancedSimSpec(
 )
 
 # Generate
-generator = EnhancedSimGenerator(spec)
+generator = SimGenerator(spec)
 df, metadata = generator.generate()
 
 print(metadata)
@@ -68,7 +68,7 @@ plt.show()
 
 
 # Create specification
-spec = EnhancedSimSpec(
+spec = SimSpec(
     n_samples=1000,
     d=2,
     K=2,
@@ -83,7 +83,7 @@ spec = EnhancedSimSpec(
 )
 
 # Generate
-generator = EnhancedSimGenerator(spec)
+generator = SimGenerator(spec)
 df, metadata = generator.generate()
 
 print(metadata)

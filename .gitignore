@@ -208,3 +208,7 @@ __marimo__/
 
 # Generated datasets and experiments
 experiments/
+
+# Documentation and references
+document/
+references/

@@ -54,10 +54,10 @@ python -m src.simulated_data.simulated_data_generator \
 ### Option 2: Python Script (Most Flexible)
 
 ```python
-from src.simulated_data.simulated_data_generator import EnhancedSimSpec, EnhancedSimGenerator
+from src.simulated_data.simulated_data_generator import SimSpec, SimGenerator
 
 # Define dataset specification
-spec = EnhancedSimSpec(
+spec = SimSpec(
     n_samples=1000,      # Number of cluster samples
     d=4,                 # Dimensions
     K=4,                 # Number of clusters
@@ -68,7 +68,7 @@ spec = EnhancedSimSpec(
 )
 
 # Generate
-generator = EnhancedSimGenerator(spec)
+generator = SimGenerator(spec)
 df, metadata = generator.generate()
 
 # Use the data
@@ -110,10 +110,10 @@ Control how noise is added to your dataset:
 **Example**:
 ```python
 # Replace mode: 900 cluster + 100 noise = 1000 total
-spec1 = EnhancedSimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='replace')
+spec1 = SimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='replace')
 
 # Add mode: 1000 cluster + 111 noise ≈ 1111 total (10% noise)
-spec2 = EnhancedSimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='add')
+spec2 = SimSpec(n_samples=1000, noise_ratio=0.1, noise_mode='add')
 ```
 
 ### 2. **Realistic Dimension Structures**
@@ -250,19 +250,19 @@ Every dataset includes:
 ### Example 1: Test Your Algorithm (Basic)
 
 ```python
-from src.simulated_data.simulated_data_generator import EnhancedSimSpec, EnhancedSimGenerator
+from src.simulated_data.simulated_data_generator import SimSpec, SimGenerator
 from sklearn.cluster import KMeans
 from sklearn.metrics import adjusted_rand_score
 
 # Generate simple test data
-spec = EnhancedSimSpec(
+spec = SimSpec(
     n_samples=500, d=2, K=3,
     overlap_level='low',
     noise_ratio=0.05,
     noise_mode='add'
 )
 
-df, _ = EnhancedSimGenerator(spec).generate()
+df, _ = SimGenerator(spec).generate()
 
 # Extract features and labels
 X = df[[f'x{i}' for i in range(spec.d)]].values
@@ -290,13 +290,13 @@ import matplotlib.pyplot as plt
 fig, axes = plt.subplots(1, 2, figsize=(14, 6))
 
 for idx, mode in enumerate(['replace', 'add']):
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=2, K=3,
         noise_ratio=0.15,
         noise_mode=mode
     )
     
-    df, _ = EnhancedSimGenerator(spec).generate()
+    df, _ = SimGenerator(spec).generate()
     
     # Plot clusters
     for k in range(3):
@@ -326,7 +326,7 @@ plt.savefig('noise_mode_comparison.png', dpi=150)
 results = []
 
 for imbalance in [1.0, 3.0, 10.0, 20.0]:
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=4, K=5,
         size_mode='imbalanced_factor',
         imbalance_factor=imbalance,
@@ -334,7 +334,7 @@ for imbalance in [1.0, 3.0, 10.0, 20.0]:
         noise_mode='add'
     )
     
-    df, metadata = EnhancedSimGenerator(spec).generate()
+    df, metadata = SimGenerator(spec).generate()
     
     # Get cluster sizes
     sizes = df[df['y_true'] >= 0]['y_true'].value_counts().sort_index()
@@ -359,7 +359,7 @@ from sklearn.metrics import adjusted_rand_score
 results = []
 
 for d in [2, 4, 8, 16, 32]:
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=d, K=5,
         dim_mode='pca_like',
         overlap_level='medium',
@@ -367,7 +367,7 @@ for d in [2, 4, 8, 16, 32]:
         noise_mode='add'
     )
     
-    df, _ = EnhancedSimGenerator(spec).generate()
+    df, _ = SimGenerator(spec).generate()
     X = df[[f'x{i}' for i in range(d)]].values
     y_true = df['y_true'].values
     
@@ -392,14 +392,14 @@ noise_levels = [0.0, 0.05, 0.1, 0.2, 0.3]
 results = []
 
 for noise_ratio in noise_levels:
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=4, K=4,
         noise_ratio=noise_ratio,
         noise_mode='add',  # Keep cluster structure constant
         noise_type='t_df'  # Heavy-tailed noise
     )
     
-    df, _ = EnhancedSimGenerator(spec).generate()
+    df, _ = SimGenerator(spec).generate()
     
     # Your algorithm here
     # results.append(...)
@@ -412,13 +412,13 @@ from sklearn.impute import SimpleImputer
 
 # Generate data with different missing mechanisms
 for mechanism in ['MCAR', 'MAR', 'MNAR']:
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=4, K=4,
         missing_mechanism=mechanism,
         missing_rate=0.2
     )
     
-    df, _ = EnhancedSimGenerator(spec).generate()
+    df, _ = SimGenerator(spec).generate()
     
     # Check missing pattern
     missing_count = df.isna().sum().sum()
@@ -437,14 +437,14 @@ for mechanism in ['MCAR', 'MAR', 'MNAR']:
 ```python
 # Compare spherical vs elliptical clusters
 for shape in ['spherical', 'elliptical']:
-    spec = EnhancedSimSpec(
+    spec = SimSpec(
         n_samples=1000, d=4, K=4,
         shape_mode=shape,
         shape_control='per_cluster',  # Vary across clusters
         elongation_ratio=5.0  # For elliptical
     )
     
-    df, metadata = EnhancedSimGenerator(spec).generate()
+    df, metadata = SimGenerator(spec).generate()
     
     # Gaussian Mixture Model should work better on elliptical
     # K-means should struggle with elongated clusters
@@ -565,10 +565,10 @@ df.attrs['metadata']            # Complete metadata dict
 
 ```python
 # Wrong: cluster size changes with noise
-spec = EnhancedSimSpec(noise_ratio=0.2, noise_mode='replace')  
+spec = SimSpec(noise_ratio=0.2, noise_mode='replace')  
 
 # Right: cluster size stays constant
-spec = EnhancedSimSpec(noise_ratio=0.2, noise_mode='add')
+spec = SimSpec(noise_ratio=0.2, noise_mode='add')
 ```
 
 ### Problem: Algorithm performs poorly on all datasets
@@ -588,7 +588,7 @@ spec = EnhancedSimSpec(noise_ratio=0.2, noise_mode='add')
 
 **Solution**: Increase difficulty
 ```python
-spec = EnhancedSimSpec(
+spec = SimSpec(
     overlap_level='high',      # Lower separation
     noise_ratio=0.2,           # More noise
     noise_mode='add',
@@ -604,7 +604,7 @@ spec = EnhancedSimSpec(
 
 **For more realism**:
 ```python
-spec = EnhancedSimSpec(
+spec = SimSpec(
     dim_mode='pca_like',           # Realistic variance decay
     pca_decay_rate=0.6,
     random_rotation=True,          # Arbitrary coordinates
@@ -623,10 +623,10 @@ spec = EnhancedSimSpec(
 ```python
 from joblib import Parallel, delayed
 
-specs = [...]  # List of EnhancedSimSpec objects
+specs = [...]  # List of SimSpec objects
 
 results = Parallel(n_jobs=-1)(
-    delayed(lambda s: EnhancedSimGenerator(s).generate())(spec)
+    delayed(lambda s: SimGenerator(s).generate())(spec)
     for spec in specs
 )
 ```
